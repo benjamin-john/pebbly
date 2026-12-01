@@ -141,6 +141,11 @@
       <span><span class="name">Secret Santa</span><br>
       <span class="desc">Draw names for a gift swap. Everyone sees only who they're buying for.</span></span>
     </a></li>
+    <li><a class="app" href="wishlist/">
+      <span class="icon" aria-hidden="true">🎀</span>
+      <span><span class="name">Wishlist</span><br>
+      <span class="desc">Everyone lists what they'd like. Others mark what they're buying, so no doubles and no spoilers.</span></span>
+    </a></li>
   </ul>
 
   <h2>Play</h2>
@@ -256,6 +261,7 @@
       { app: 'list', key: 'pebbly_list_recent', path: '/list/', q: 'd', name: 'Shared List', icon: '🛒', owners: 'pebbly_doc_owners' },
       { app: 'names', key: 'pebbly_names_recent', path: '/littleones/', q: 'd', name: 'Little Ones', icon: '🤱', owners: 'pebbly_doc_owners' },
       { app: 'santa', key: 'pebbly_santa_recent', path: '/santa/', q: 'g', name: 'Secret Santa', icon: '🎁', owners: 'pebbly_santa_owners' },
+      { app: 'wish', key: 'pebbly_wish_recent', path: '/wishlist/', q: 'g', name: 'Wishlist', icon: '🎀', owners: 'pebbly_wish_owners' },
       { app: 'basecamp', key: 'pebbly_basecamp_recent', path: '/basecamp/', q: 'm', name: 'Basecamp', icon: '⛺', owners: 'pebbly_basecamp_owners' }
     ];
     var SHOW = 6, all = false, lastHidden = null;
@@ -314,7 +320,7 @@
   (function () {
     function get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } }
     if (get('pebbly_backup')) { var s = document.createElement('script'); s.src = '/backup.js'; document.head.appendChild(s); return; }
-    var hosts = ['rsvp.owners', 'meetup.owners', 'pick.owners', 'pebbly_doc_owners', 'pebbly_santa_owners']
+    var hosts = ['rsvp.owners', 'meetup.owners', 'pick.owners', 'pebbly_doc_owners', 'pebbly_santa_owners', 'pebbly_wish_owners']
       .some(function (k) { return Object.keys(get(k) || {}).length > 0; });
     if (!hosts || Date.now() < (get('pebbly_backup_later') || 0)) return;
     var el = document.getElementById('bknote'); el.hidden = false;

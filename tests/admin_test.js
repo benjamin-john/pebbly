@@ -18,6 +18,7 @@ let pass = 0, fail = 0; const check = (ok, m) => ok ? pass++ : (fail++, console.
   const list = doc('list', { v: 1, title: 'Groceries', kind: 'grocery', emoji: '🛒', sections: {}, items: { i: { text: 'Milk' } } });
   const names = doc('names', { v: 1, p: { a: 'Amy', b: 'Ben' }, votes: { a: {}, b: {} }, names: { zelda: { n: 'Zelda' } }, lists: {}, rank: {}, notes: {} });
   const santa = JSON.parse(sql(`select santa_create('Family swap', '', null, '', '["Ann","Bo","Cy"]'::jsonb);`));
+  sql(`select wish_create('Gift lists', '', '["Ann","Bo"]'::jsonb);`);
   const camp = JSON.parse(sql(`select bc_create('Deer camp', 'Ben', null);`));
   const b = await chromium.launch();
   const p = await phone(b, devices, DB);
@@ -32,7 +33,7 @@ let pass = 0, fail = 0; const check = (ok, m) => ok ? pass++ : (fail++, console.
   await p.fill('#pw', 'secret'); await p.click('#loginForm button');
   await p.waitForSelector('#dash:not([hidden]) details.app');
   const secs = await p.$$eval('details.app', ds => ds.map(d => d.dataset.app + ':' + d.querySelectorAll('.items li:not(.empty)').length));
-  check(secs.join() === 'live:1,rsvp:1,wdw:1,poll:1,bill:1,signup:1,list:1,names:1,basecamp:1,santa:1', 'one section per app with its items: ' + secs);
+  check(secs.join() === 'live:1,rsvp:1,wdw:1,poll:1,bill:1,signup:1,list:1,names:1,basecamp:1,santa:1,wish:1', 'one section per app with its items: ' + secs);
   const txt = await p.textContent('#apps');
   check(['Lake BBQ', 'Cabin weekend', 'Lunch spot', 'Team Quiz', 'Waiting to start', live.code, 'Lake trip', '2 people', '1 expense',
     'Potluck', '1 thing to sign up for', '🛒 Groceries', '1 item', 'Amy & Ben', '1 name added', 'Family swap', '3 people, 0 picked their name'].every(t => txt.includes(t)), 'titles and details shown: ' + txt);

@@ -164,6 +164,11 @@ so simultaneous pushes merge cleanly. Answer words are a curated common list; gu
   Attendees use `/join/` (code box + answering only; old `/live/?c=` links forward there). Organizer
   link `?c=&o=`, display-only screen `?c=&d=` (`live_display`, answer only after reveal), admin at
   `/live/?admin` (shared admin password; `live_admin_*`). Extra organizer/display keys live in `live_keys`.
+- **Wishlist** (`/wishlist/`, `wish_*`, `20261201000000_wishlist.sql`): a group's wish lists. Phones pick their name like
+  Secret Santa (`pebbly_wish_pid`); items (title, http(s) link, note, `pos` = preference order) are rows in `wish_items`,
+  purchases in `wish_buys` (one buyer per item). `wish_get` returns items only once the phone has picked a name and never
+  includes purchase fields on the caller's own items; keep it that way. An owner removing a bought item only hides it from
+  them (`removed_at`), so the buyer keeps it. Password app `'wish'`; admin `wish_admin_*`. Test: `tests/wishlist_test.js`.
 - **Baby Names** (`/babynames/`, doc kind `names`): one shared document per couple; votes are compact
   (`votes.a/b[key] = 0` for no, 1–5 stars). Names are keyed by `key()` (lower case, letters only). The built-in
   catalog (US SSA data, nicknames from the `nicknames-curated` package) is inline in the page; the document only holds

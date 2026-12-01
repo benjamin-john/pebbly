@@ -15,6 +15,7 @@ Static site served by GitHub Pages at https://pebbly.dev.
 | `/babynames/` | Baby Names: two people swipe names (stars for likes), see the ones they both like, reorder and comment; 2,700+ built-in US names with nicknames and popularity, own suggestions, AI imports (Supabase, doc.js) |
 | `/basecamp/` | Basecamp: live group map (everyone's dot while the page is open), waypoints, recorded trails, Map/Satellite/Topo (OpenFreeMap, USGS), heading-up compass, public land (USGS PAD-US), screen-off sharing via the OwnTracks app, offline area downloads, passwords (Supabase `bc_*`, MapLibre in `basecamp/maplibre/`) |
 | `/santa/` | Secret Santa: names, exclusions and a private draw; each phone sees only its own match (Supabase) |
+| `/wishlist/` | Wishlist: a group's wish lists (item, optional link and notes, in order of preference); others mark what they're buying, and the person who wished never sees it (Supabase `wish_*`) |
 | `/teams/` | Team Picker: random teams, pick someone, shuffle turn order |
 | `/timer/` | Game Timer: turn clock (time bank or per turn) and countdown with buzzer |
 | `/bracket/` | Bracket: knockout tournament (2–64, seeded byes, scores), shareable live with a code |
