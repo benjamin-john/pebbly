@@ -103,6 +103,23 @@ async function view(p, name) { await p.click(`.tabs button:has-text("${name}")`)
   check(call('gated_wish_buy', { p_code: code, p_participant: annPid, p_item: scarf.id, p_on: true }).body.message === 'own_item', 'can’t buy your own');
   await shot(cara, 'their-list-dark');
 
+  /* ---- Dan joins just to shop: no list of his own */
+  const dan = await mk(b);
+  await dan.goto(B + '?g=' + code); await dan.waitForSelector('#pick');
+  await dan.click('[data-act=join-open][data-mode=shop]');
+  await dan.fill('#joinName', 'Dan'); await dan.click('#joinForm button[type=submit]');
+  await dan.waitForSelector('.tabs');
+  check(!(await dan.$('#addItem')) && !(await dan.$('.tabs [data-v=me]')), 'shopper has no list of his own');
+  check((await dan.textContent('.sec-title h2')) === 'Ann’s list', 'shopper starts on the first list');
+  await dan.click('.items li:nth-child(2) [data-act=buy]');
+  await dan.waitForSelector('.items li.mine-buy');
+  await shot(dan, 'shopper');
+  check(call('gated_wish_item_save', { p_code: code, p_participant: await pidOf(dan), p_item: { title: 'x' } }).body.message === 'shopper_no_list', 'shopper can’t add wishes');
+  await ben.reload(); await ben.waitForSelector('.tabs');
+  check(!(await ben.textContent('.tabs')).includes('Dan'), 'shoppers get no tab');
+  const ben2 = await mk(b); await ben2.goto(B + '?g=' + code); await ben2.waitForSelector('#pick');
+  check(!(await ben2.$('.names [data-name=Dan]')), 'shoppers aren’t offered as names');
+
   /* ---- Ann never sees it */
   await ann.reload(); await ann.waitForSelector('#myItems');
   const annText = await ann.textContent('#app');
@@ -111,6 +128,11 @@ async function view(p, name) { await p.click(`.tabs button:has-text("${name}")`)
   const own = annData.items.filter(i => i.person === annData.me.id);
   check(own.length === 3 && own.every(i => !('bought' in i) && !('buyer' in i) && !('by_me' in i)), 'wish_get leaves out purchases on your own items');
   check(annData.items.some(i => i.title === 'Headphones' && i.bought === false), 'Ann sees others’ purchase status');
+  /* ---- Dan decides to make a list after all */
+  await dan.click('[data-act=own-list]');
+  await dan.waitForSelector('#addItem');
+  await addItem(dan, 'Fishing lure', '', '');
+  check((await ben.reload(), await ben.waitForSelector('.tabs'), (await ben.textContent('.tabs')).includes('Dan')), 'Dan’s list shows once he makes one');
 
   /* ---- Ann removes the bought scarf: hidden from her, still on Ben's list */
   await ann.click(`#myItems li:first-child [data-act=rm-item]`); await ok(ann);
