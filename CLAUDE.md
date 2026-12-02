@@ -169,7 +169,7 @@ so simultaneous pushes merge cleanly. Answer words are a curated common list; gu
   purchases in `wish_buys` (one buyer per item). `wish_get` returns items only once the phone has picked a name and never
   includes purchase fields on the caller's own items; keep it that way. An owner removing a bought item only hides it from
   them (`removed_at`), so the buyer keeps it. "Just shopping" (`wish_people.shopper`, `20261201120000_wishlist_shoppers.sql`):
-  joins with a name but no list (no tab, not offered as a name while claimed, can't add wishes; `wish_set_shopper` false starts a list). Password app `'wish'`; admin `wish_admin_*`. Test: `tests/wishlist_test.js`.
+  the default: the first screen only asks for a name (`pickHtml`; a typed name matching an unpicked person picks it, so people get their list back on a new phone), joining with no list (no tab, not offered as a name while claimed, can't add wishes; `wish_set_shopper` false starts a list). Password app `'wish'`; admin `wish_admin_*`. Test: `tests/wishlist_test.js`.
 - **Baby Names** (`/babynames/`, doc kind `names`): one shared document per couple; votes are compact
   (`votes.a/b[key] = 0` for no, 1–5 stars). Names are keyed by `key()` (lower case, letters only). The built-in
   catalog (US SSA data, nicknames from the `nicknames-curated` package) is inline in the page; the document only holds

@@ -14,8 +14,9 @@ const call = (fn, args) => { const r = rpc(DB, fn, args); return { ok: r.status 
 const pidOf = p => p.evaluate(() => JSON.parse(localStorage.getItem('pebbly_wish_pid')));
 async function join(p, name) {
   await p.waitForSelector('#pick');
-  if (!(await p.$('#joinName'))) await p.click('[data-act=join-open]');
   await p.fill('#joinName', name); await p.click('#joinForm button[type=submit]');
+  await p.waitForSelector('[data-act=own-list]');            // everyone starts just shopping
+  await p.click('[data-act=own-list]');
   await p.waitForSelector('#addItem');
 }
 async function addItem(p, t, u, n) {
@@ -78,7 +79,8 @@ async function view(p, name) { await p.click(`.tabs button:has-text("${name}")`)
   const ben = await mk(b), cara = await mk(b, { colorScheme: 'dark' });
   await ben.goto(B + '?g=' + code); await cara.goto(B + '?g=' + code);
   await ben.waitForSelector('#pick');
-  check(await ben.locator('.names [data-name=Ann]').isDisabled(), 'Ann shows as picked');
+  check(!(await ben.$('.names [data-name=Ann]')), 'picked names aren’t offered');
+  check((await ben.textContent('#pick h2')).includes('What’s your name?'), 'first visit just asks for a name');
   check(!(await ben.locator('.host').count()), 'guest has no organizer tools');
   check(!(await ben.locator('.items').count()), 'no items before picking a name');
   await shot(ben, 'pick');
@@ -106,7 +108,6 @@ async function view(p, name) { await p.click(`.tabs button:has-text("${name}")`)
   /* ---- Dan joins just to shop: no list of his own */
   const dan = await mk(b);
   await dan.goto(B + '?g=' + code); await dan.waitForSelector('#pick');
-  await dan.click('[data-act=join-open][data-mode=shop]');
   await dan.fill('#joinName', 'Dan'); await dan.click('#joinForm button[type=submit]');
   await dan.waitForSelector('.tabs');
   check(!(await dan.$('#addItem')) && !(await dan.$('.tabs [data-v=me]')), 'shopper has no list of his own');
@@ -154,7 +155,10 @@ async function view(p, name) { await p.click(`.tabs button:has-text("${name}")`)
   await ann.waitForFunction(() => !document.querySelector('[data-act=rmperson][data-name=Cara]'));
   await ann.click('[data-act=reset][data-name=Ben]'); await ok(ann);
   await ben.reload(); await ben.waitForSelector('#pick');
-  check(!(await ben.locator('.names [data-name=Ben]').isDisabled()), 'freed name can be picked again');
+  check(await ben.locator('.names [data-name=Ben]').isVisible(), 'freed name is offered again');
+  await ben.fill('#joinName', 'ben'); await ben.click('#joinForm button[type=submit]');
+  await ben.waitForSelector('#addItem');
+  check((await ben.textContent('#myItems')).includes('Headphones'), 'typing your own name gets your list back');
   await shot(ann, 'organizer');
 
   for (const p of all) check(!p.errs.length, 'page errors: ' + p.errs.join('; '));
