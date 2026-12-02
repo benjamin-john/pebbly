@@ -522,10 +522,11 @@ function tabsHtml() {
 function listsHtml() {
   var v = S.view;
   if (S.G.me.shopper) {
-    var h = '<div class="youcard card"><span style="font-size:28px" aria-hidden="true">🛒</span><div class="t"><span class="hint">This phone is</span><br><b>' + esc(S.G.me.name) + '</b>' +
-      '<span class="hint" style="display:block">Just shopping</span></div><button type="button" class="link" data-act="unclaim">That’s not me</button></div>';
+    var h = '<div class="card"><div class="youcard"><span style="font-size:28px" aria-hidden="true">🛒</span><div class="t"><span class="hint">This phone is</span><br><b>' + esc(S.G.me.name) + '</b>' +
+      '<span class="hint" style="display:block">Just shopping</span></div><button type="button" class="link" data-act="unclaim">That’s not me</button></div>' +
+      '<button type="button" class="btn small ghost wide" data-act="own-list" style="margin-top:12px">📝 Make my own list too</button></div>';
     h += tabsHtml() + (v === 'shop' ? shopHtml() : v === 'me' ? '<p class="empty">No lists yet. Check back once people add their wishes.</p>' : theirListHtml(person(v)));
-    return h + '<p style="margin-top:16px;text-align:center"><button type="button" class="link" data-act="own-list">Make my own list too</button></p>';
+    return h;
   }
   return tabsHtml() + (v === 'me' ? myListHtml() : v === 'shop' ? shopHtml() : theirListHtml(person(v)));
 }
