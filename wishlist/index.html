@@ -146,6 +146,9 @@ textarea{resize:vertical;line-height:1.4}
 .status .link{min-height:40px}
 .empty{padding:18px 14px;text-align:center;color:var(--muted);border:1.5px dashed var(--line);border-radius:14px;margin-top:12px}
 .addcard h2{font-size:18px;margin-bottom:10px}
+.pastebox{display:flex;align-items:center;gap:10px;margin-bottom:14px}
+.pastebox .btn{flex:none}
+.pastebox .hint{font-size:13px;line-height:1.35}
 .secret{display:flex;gap:10px;align-items:flex-start;font-size:14px;color:var(--muted);margin:6px 0 0}
 .youcard{display:flex;align-items:center;gap:12px}
 .youcard .t{flex:1;min-width:0}
@@ -237,6 +240,33 @@ function cleanUrl(s) {
   if (/\s/.test(s) || s.length > 2000 || !/^https?:\/\/[^\s\/]+\.[^\s]*$/i.test(s)) return null;
   return s;
 }
+// Text shared from a store app ("ALTRA Men's Lone Peak 9 … https://a.co/d/…"): returns {title, url}, or null
+// if there's no web address in it. The title is whatever text is left, minus store boilerplate.
+function splitShared(s) {
+  s = String(s || '');
+  var m = s.match(/https?:\/\/[^\s<>"]+/i); if (!m) return null;
+  var url = cleanUrl(m[0].replace(/[).,;:!?'’"\]]+$/, '')); if (!url) return null;
+  var lines = (s.slice(0, m.index) + '\n' + s.slice(m.index + m[0].length)).split(/\n+/).map(function (l) { return tidy(l); }).filter(Boolean);
+  var keep = lines.filter(function (l) { return !/^(check (this|it) out|check out (this|my)|look at this|i found this|i (just )?(found|saw)|shared (from|via)|sent from|get it on|buy it on|available on)\b.*$/i.test(l) || l.length > 60; });
+  var t = tidy((keep.length ? keep : lines).join(' '));
+  if (/^amazon(\.com)?\s*:/i.test(t)) t = t.replace(/\s+:\s+[^:]*$/, '');   // "Amazon.com: Name : Category"
+  t = t.replace(/^(amazon(\.com)?|etsy|target|walmart(\.com)?|ebay)\s*[:|\-–—]\s*/i, '')
+       .replace(/\s*[:|\-–—]\s*(amazon(\.com)?|etsy|target|walmart(\.com)?|ebay)\b.*$/i, '')
+       .replace(/^(check (this|it) out|look at this|i found this)( (on|at) \w+)?\s*[:!\-–—]?\s*/i, '')
+       .replace(/^["'“‘]+|["'”’]+$/g, '').replace(/[\s:|\-–—,]+$/, '').trim();
+  return { title: t.slice(0, 200), url: url };
+}
+window.splitShared = splitShared;   // for tests
+// Puts shared text into an item form's title and link boxes. Returns true if it found a link.
+function fillShared(f, text) {
+  var r = splitShared(text); if (!r) return false;
+  var T = f.elements.title, U = f.elements.url;
+  if (r.title) T.value = r.title; else if (T.value && splitShared(T.value)) T.value = '';
+  U.value = r.url;
+  [T, U].forEach(function (el) { if (el.dataset.keep) S.drafts[el.dataset.keep] = el.value; });
+  return true;
+}
+
 function site(u) { try { return new URL(u).hostname.replace(/^www\./, ''); } catch (e) { return ''; } }
 
 // Phone id, organizer keys, recent groups, remembered names.
@@ -453,6 +483,15 @@ function typing() {
 function render() { if (typing()) { S.pending = true; return; } S.pending = false; draw(); }
 $app.addEventListener('focusout', function () { setTimeout(function () { if (S.pending && !typing() && S.G) render(); }, 0); });
 $app.addEventListener('input', function (e) { if (e.target.dataset && e.target.dataset.keep) S.drafts[e.target.dataset.keep] = e.target.value; });
+// Pasting "Item name https://…" (a store app's Share → Copy) into either box splits it into name and link.
+document.addEventListener('input', function (e) {
+  var el = e.target, f = el.form;
+  if (!f || !f.elements.url || !f.elements.title || (el.name !== 'title' && el.name !== 'url')) return;
+  var v = el.value;
+  if (!/https?:\/\//i.test(v) || (el.name === 'url' && !/\s/.test(v.trim()))) return;   // a plain link in Link stays
+  if (el.name === 'title' && /^\s*\S+\s*$/.test(v) && f.elements.url.value.trim()) return;
+  if (fillShared(f, v)) { toast(f.elements.title.value ? 'Filled in the name and link. Check the name.' : 'Link added. Now say what it is.'); if (!f.elements.title.value) f.elements.title.focus(); }
+});
 function draft(k, d) { return S.drafts[k] != null ? S.drafts[k] : d; }
 
 function person(id) { return S.G.people.filter(function (p) { return p.id === id; })[0]; }
@@ -555,7 +594,9 @@ function myListHtml() {
 
 function itemFields(t, u, n, keep) {
   function k(x) { return keep ? ' data-keep="' + x + '"' : ''; }
-  return '<label class="fld"><span>What would you like?</span><input type="text" name="title" maxlength="200" autocomplete="off" placeholder="e.g. Blue wool scarf"' + k('t') + ' value="' + esc(t) + '"></label>' +
+  return '<div class="pastebox"><button type="button" class="btn small ghost" data-act="paste-item">📋 Paste from a store</button>' +
+    '<span class="hint">Copied an item from a store app (Share → Copy)? Tap to fill in the name and link.</span></div>' +
+    '<label class="fld"><span>What would you like?</span><input type="text" name="title" maxlength="200" autocomplete="off" placeholder="e.g. Blue wool scarf"' + k('t') + ' value="' + esc(t) + '"></label>' +
     '<label class="fld"><span>Link <span class="opt">(optional)</span></span><input type="url" name="url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Paste a link to the item"' + k('u') + ' value="' + esc(u) + '"></label>' +
     '<label class="fld"><span>Notes <span class="opt">(optional)</span></span><textarea name="note" rows="2" maxlength="1000" placeholder="Size, color, any store is fine…"' + k('n') + '>' + esc(n) + '</textarea></label>';
 }
@@ -716,6 +757,19 @@ document.addEventListener('submit', function (e) {
       rememberName(a); delete S.drafts.addp; S.pending = false; draw(); var i = $('#addPerson input'); if (i) i.focus();
     }, function () {});
   }
+});
+
+// "Paste from a store": reads the clipboard (Chrome asks once) and fills the name and link.
+document.addEventListener('click', function (e) {
+  var t = e.target.closest('[data-act=paste-item]'); if (!t) return;
+  var f = t.closest('form'), T = f.elements.title;
+  function byHand() { T.focus(); toast('Paste into “What would you like?” and the name and link fill in.'); }
+  if (!navigator.clipboard || !navigator.clipboard.readText) { byHand(); return; }
+  navigator.clipboard.readText().then(function (text) {
+    if (!String(text || '').trim()) { toast('Nothing copied yet. In the store’s app, tap Share → Copy first.'); return; }
+    if (fillShared(f, text)) { toast(T.value ? 'Filled in the name and link. Check the name.' : 'Link added. Now say what it is.'); if (!T.value) T.focus(); }
+    else { T.value = tidy(text, 200); if (T.dataset.keep) S.drafts[T.dataset.keep] = T.value; toast('No link in what you copied, so it went in as the name.'); }
+  }, byHand);
 });
 
 document.addEventListener('click', function (e) {

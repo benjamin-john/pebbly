@@ -73,6 +73,25 @@ async function view(p, name) { await p.click(`.tabs button:has-text("${name}")`)
   await ann.click('dialog.dlg button[type=submit]');
   await ann.waitForSelector('dialog.dlg', { state: 'detached' });
   check((await ann.textContent('#myItems li:nth-child(3) .inote')) === 'Any vegetarian one', 'edit saved');
+  // pasting text shared from a store app splits into name and link
+  const sp = t => ann.evaluate(t => splitShared(t), t);
+  check(JSON.stringify(await sp("ALTRA Men's Lone Peak 9 Trail Running Shoe https://a.co/d/07cUb4f2")) === JSON.stringify({ title: "ALTRA Men's Lone Peak 9 Trail Running Shoe", url: 'https://a.co/d/07cUb4f2' }), 'split: Amazon share');
+  check((await sp('Amazon.com: Cozy Socks : Clothing, Shoes & Jewelry\nhttps://www.amazon.com/dp/B0X')).title === 'Cozy Socks', 'split: store boilerplate dropped');
+  check((await sp('Check out this item on Etsy!\nHandmade Mug\nhttps://etsy.me/abc.')).title === 'Handmade Mug' && (await sp('x https://etsy.me/abc.')).url === 'https://etsy.me/abc', 'split: intro line and trailing dot dropped');
+  check((await sp('Just a name')) === null, 'split: no link → null');
+  await ann.fill('#addItem input[name=title]', "ALTRA Men's Lone Peak 9 Trail Running Shoe https://a.co/d/07cUb4f2");
+  check((await ann.inputValue('#addItem input[name=title]')) === "ALTRA Men's Lone Peak 9 Trail Running Shoe" && (await ann.inputValue('#addItem input[name=url]')) === 'https://a.co/d/07cUb4f2', 'pasting into the name box splits it');
+  await ann.fill('#addItem input[name=title]', ''); await ann.fill('#addItem input[name=url]', '');
+  await ann.evaluate(() => { navigator.clipboard.readText = () => Promise.resolve('Lego Set 123 https://a.co/d/lego1'); });
+  await ann.click('#addItem [data-act=paste-item]');
+  await ann.waitForFunction(() => document.querySelector('#addItem input[name=url]').value === 'https://a.co/d/lego1');
+  check((await ann.inputValue('#addItem input[name=title]')) === 'Lego Set 123', 'Paste from a store fills name and link');
+  await shot(ann, 'pasted', false);
+  await ann.click('#addItem button[type=submit]');
+  await ann.waitForFunction(() => document.querySelectorAll('#myItems li').length === 4);
+  check((await ann.getAttribute('#myItems li:nth-child(4) .title a', 'href')) === 'https://a.co/d/lego1', 'pasted item saved with its link');
+  await ann.click('#myItems li:nth-child(4) [data-act=rm-item]'); await ok(ann);
+  await ann.waitForFunction(() => document.querySelectorAll('#myItems li').length === 3);
   await shot(ann, 'my-list');
 
   /* ---- Ben and Cara join */
