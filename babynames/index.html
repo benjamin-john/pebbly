@@ -3278,7 +3278,7 @@ function render(info) {
   if (!S) return;
   info = info || {};
   document.title = title() + ' | Baby Names';
-  rememberList(CODE, title());
+  rememberList(CODE, (S.lo && typeof S.lo.baby === 'string' && S.lo.baby.trim()) || title());   // Little Ones' baby name, once given
   if (!me()) { renderWho(); return; }
   if (!$('#view')) {
     // Baby Names is part of Little Ones (/littleones/): same shared space, same link code

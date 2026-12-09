@@ -466,14 +466,14 @@ function remindText() {
 function babyName() { return tidy(lo().baby); }
 function title() { return babyName() || (S && S.p.a && S.p.b ? S.p.a + ' & ' + S.p.b : 'Little Ones'); }
 function recent() { var r = load(K_RECENT, []); return Array.isArray(r) ? r : []; }
+// The saved name (Little Ones' start page and the homepage's "Yours") is the baby's name once there is one, else the parents'.
 function rememberSpace(code, t) {
-  var list = recent(), old = list.filter(function (r) { return r.code === code; })[0];
-  list = list.filter(function (r) { return r.code !== code; });
-  list.unshift({ code: code, title: (old && old.title) || t, at: Date.now() });
+  var list = recent().filter(function (r) { return r.code !== code; });
+  list.unshift({ code: code, title: t, at: Date.now() });
   store(K_RECENT, list.slice(0, 20));
 }
 function forgetSpace(code) { store(K_RECENT, recent().filter(function (r) { return r.code !== code; })); }
-function spaceTitle() { return S.p.a && S.p.b ? S.p.a + ' & ' + S.p.b : S.p.a ? S.p.a + '’s baby names' : 'Baby names'; }
+function spaceTitle() { return babyName() || (S.p.a && S.p.b ? S.p.a + ' & ' + S.p.b : S.p.a ? S.p.a + '’s baby names' : 'Baby names'); }
 
 var MSG = {
   network: 'Couldn’t reach the server. Check your connection and try again.',

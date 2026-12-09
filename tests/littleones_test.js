@@ -108,6 +108,9 @@ const until = async (fn, ms) => { const t = Date.now(); while (Date.now() - t < 
   await a.click('dialog [type=submit]');
   await a.waitForSelector('.tiles');
   check((await a.textContent('h1')).includes('June'), 'baby name in the title');
+  const savedName = p => p.evaluate(c => (JSON.parse(localStorage.getItem('pebbly_names_recent')) || []).find(r => r.code === c).title, code);
+  check(await savedName(a) === 'June', 'saved name is the baby’s: ' + await savedName(a));
+  check(await until(async () => await savedName(m) === 'June'), 'partner’s saved name too');
   check((await ents(a)).some(x => x.k === 'growth' && Math.abs(x.d.g - 3402) < 2), 'birth weight saved');
   check(await until(async () => (await m.textContent('h1')).includes('June') && await m.isVisible('.tiles')), 'partner switches to the baby log');
 
@@ -233,6 +236,7 @@ const until = async (fn, ms) => { const t = Date.now(); while (Date.now() - t < 
   await a.click('text=Open Baby Names');
   await a.waitForSelector('text=← Little Ones');
   check(a.url().includes('/babynames/?d=' + code), 'opens Baby Names');
+  check(await savedName(a) === 'June', 'Baby Names keeps the baby’s name as the saved name');
   await a.click('text=← Little Ones'); await a.waitForSelector('.tabs [data-v=names][aria-selected=true]');
   check(true, 'back to Little Ones');
 
