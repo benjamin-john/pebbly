@@ -70,7 +70,7 @@ const local = ms => { const d = new Date(ms), p = n => String(n).padStart(2, '0'
   await a.click('.tabs [data-v=today]');
 
   /* ---- solids */
-  await a.click('[data-act=more]'); await a.click('dialog [data-m=solids]');
+  await a.click('[data-act=log][data-m=solids]');
   await a.click('dialog [type=submit]');
   check((await a.textContent('dialog .err')).includes('ate'), 'solids need a food');
   await a.fill('dialog [name=foods]', 'Banana, peanut butter, banana');
@@ -79,7 +79,7 @@ const local = ms => { const d = new Date(ms), p = n => String(n).padStart(2, '0'
   let sol = (await ents(a)).filter(x => x.k === 'solids');
   check(sol.length === 1 && JSON.stringify(sol[0].d.f) === '["Banana","peanut butter"]' && sol[0].d.like === 3 && sol[0].d.amt === 2, 'solids saved: ' + JSON.stringify(sol[0] && sol[0].d));
   check((await a.textContent('#toast')).includes('First time'), 'first time toast');
-  await a.click('[data-act=more]'); await a.click('dialog [data-m=solids]');
+  await a.click('[data-act=log][data-m=solids]');
   await a.click('dialog [data-food="Banana"]');
   check((await a.inputValue('dialog [name=foods]')) === 'Banana', 'chip fills the food');
   await a.click('dialog [name=react]'); await a.fill('dialog [name=note]', 'red cheeks');
@@ -92,16 +92,16 @@ const local = ms => { const d = new Date(ms), p = n => String(n).padStart(2, '0'
 
   /* ---- tummy time, bath, potty */
   await a.click('.tabs [data-v=today]');
-  await a.click('[data-act=more]'); await a.click('dialog [data-m=tummy]'); await a.click('dialog [data-now]');
+  await a.click('[data-act=log][data-m=tummy]'); await a.click('dialog [data-now]');
   await a.waitForSelector('text=🤸 Tummy time');
   await a.evaluate(() => { const t = Object.values(__lo.entries()).find(x => x.k === 'tummy'); t.at -= 6 * 60e3; __lo.put(t); });
   await a.click('[data-act=tummy-done]');
   const tm = (await ents(a)).find(x => x.k === 'tummy');
   check(tm && tm.end - tm.at >= 6 * 60e3, 'tummy time timer saved');
   check((await a.textContent('#view')).includes('tummy time'), 'today shows tummy time');
-  await a.click('[data-act=more]'); await a.click('dialog [data-m=bath]'); await a.click('dialog [type=submit]');
-  await a.click('[data-act=more]'); await a.click('dialog [data-m=potty]'); await a.click('dialog [data-pt=pee]');
-  await a.click('[data-act=more]'); await a.click('dialog [data-m=potty]'); await a.click('dialog [name=acc]'); await a.click('dialog [data-pt=both]');
+  await a.click('[data-act=log][data-m=bath]'); await a.click('dialog [type=submit]');
+  await a.click('[data-act=log][data-m=potty]'); await a.click('dialog [data-pt=pee]');
+  await a.click('[data-act=log][data-m=potty]'); await a.click('dialog [name=acc]'); await a.click('dialog [data-pt=both]');
   const pt = (await ents(a)).filter(x => x.k === 'potty');
   check(pt.length === 2 && pt.some(x => x.d.pee && !x.d.poo && !x.d.acc) && pt.some(x => x.d.pee && x.d.poo && x.d.acc), 'potty entries');
   const todayTxt = await a.textContent('#view');

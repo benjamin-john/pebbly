@@ -132,7 +132,8 @@ legend{font-weight:600;font-size:15px;margin-bottom:6px;padding:0}
 .apphead h1{flex:1;min-width:0;font-size:26px}
 .sub{color:var(--muted);font-size:15px;margin-bottom:12px}
 .tabs{display:grid;grid-template-columns:repeat(var(--n,3),1fr);gap:6px;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:4px;margin-bottom:14px}
-.tabs button{min-height:46px;border:0;border-radius:10px;background:none;font-weight:700;color:var(--muted);cursor:pointer;font-size:15px;padding:0 4px}
+.tabs button{min-height:46px;border:0;border-radius:10px;background:none;font-weight:700;color:var(--muted);cursor:pointer;font-size:15px;padding:0 2px;white-space:nowrap;min-width:0}
+@media (max-width:400px){.tabs button{font-size:14px;letter-spacing:-.01em}}
 .tabs button[aria-selected=true]{background:var(--brand);color:var(--brand-ink)}
 
 /* ---------- pregnancy ---------- */
@@ -167,9 +168,14 @@ legend{font-weight:600;font-size:15px;margin-bottom:6px;padding:0}
 .tile b{display:block;font:800 20px/1.15 var(--head);margin:4px 0 2px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 .tile small{display:block;font-size:13px;color:var(--muted);overflow-wrap:anywhere}
 .tile.feed .k{color:var(--feed)} .tile.diaper .k{color:var(--diaper)} .tile.sleep .k{color:var(--sleep)}
-.bigbtns{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px}
-.bigbtn{display:flex;align-items:center;gap:10px;min-height:72px;padding:0 16px;border-radius:16px;border:1px solid var(--line);background:var(--surface);
-  font:800 20px var(--head);color:var(--ink);cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent;text-align:left}
+.bigbtns{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:8px}
+.bigbtn{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:84px;padding:6px 4px;border-radius:16px;border:1px solid var(--line);background:var(--surface);
+  font:800 18px var(--head);color:var(--ink);cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent;text-align:center}
+.logbtns{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:14px}
+.logbtn{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:64px;padding:6px 2px;border-radius:14px;border:1px solid var(--line);
+  background:var(--surface);color:var(--ink);font:600 13px/1.15 var(--body);cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent;text-align:center}
+.logbtn .e{font-size:22px;line-height:1}
+.logbtn:active{transform:scale(.97)}
 .bigbtn .e{font-size:28px;line-height:1}
 .bigbtn:active{transform:scale(.98)}
 .bigbtn.feed{background:var(--feed-t);border-color:transparent} .bigbtn.diaper{background:var(--diaper-t);border-color:transparent}
@@ -1209,7 +1215,9 @@ function viewToday() {
     '<button type="button" class="bigbtn feed" data-act="feed"><span class="e" aria-hidden="true">🍼</span>Feed</button>' +
     '<button type="button" class="bigbtn diaper" data-act="diaper"><span class="e" aria-hidden="true">💧</span>Diaper</button>' +
     '<button type="button" class="bigbtn sleep" data-act="' + (sr ? 'wake' : 'sleep') + '"><span class="e" aria-hidden="true">' + (sr ? '🌤️' : '😴') + '</span>' + (sr ? 'Woke up' : 'Sleep') + '</button>' +
-    '<button type="button" class="bigbtn" data-act="more"><span class="e" aria-hidden="true">➕</span>More</button></div>' + napLine() +
+    '</div><div class="logbtns">' + LOGS.map(function (l) {
+      return '<button type="button" class="logbtn" data-act="log" data-m="' + l[0] + '"><span class="e" aria-hidden="true">' + l[1] + '</span>' + l[2] + '</button>';
+    }).join('') + '</div>' + napLine() +
     '<div class="dlgbtns" style="margin:-4px 0 14px"><button type="button" class="btn" data-act="remind">⏰ ' + esc(remindText()) + '</button>' +
     '<button type="button" class="btn" data-act="night">🌙 Night alarm</button></div>';
   var t = totals(dayStart(now)), y = totals(dayStart(now) - DAY);
@@ -1219,7 +1227,7 @@ function viewToday() {
     '<div><b>' + (t.sleep ? short(t.sleep) : '0m') + '</b><span>sleep</span><small>Yesterday<br>' + (y.sleep ? short(y.sleep) : '0m') + '</small></div></div>' + extrasLine(t) + '</section>';
   var list = entries(null, dayStart(now)).filter(function (x) { return LABOR.indexOf(x.k) < 0; }).reverse();
   h += '<section class="sec"><h2>Today’s log</h2>' + (list.length ? '<ul class="tl">' + list.map(function (x) { return row(x); }).join('') + '</ul>' :
-    '<p class="hint" style="margin-left:4px">Nothing logged today yet. Tap Feed, Diaper or Sleep above.</p>') + '</section>' +
+    '<p class="hint" style="margin-left:4px">Nothing logged today yet. Tap a button above.</p>') + '</section>' +
     '<p class="note">Tap anything in the log to change the time or delete it. Earlier days are under History.</p>';
   return h;
 }
@@ -1515,26 +1523,13 @@ function openSleep(x) {
     put(y, x ? 'Saved.' : describe(y) + '.');
   });
 }
-function openMore() {
-  var d = dialog('<div class="in">' + head('Log something else') + '<div class="menu">' +
-    '<button type="button" class="btn" data-m="solids"><span>🥣 Solids<small>Foods tried, and how they went</small></span></button>' +
-    '<button type="button" class="btn" data-m="tummy"><span>🤸 Tummy time<small>Start a timer, or add minutes</small></span></button>' +
-    '<button type="button" class="btn" data-m="bath">🛁 Bath</button>' +
-    '<button type="button" class="btn" data-m="potty"><span>🚽 Potty<small>Pee, poop, tried, or an accident</small></span></button>' +
-    '<button type="button" class="btn" data-m="pump">🫙 Pumping</button>' +
-    '<button type="button" class="btn" data-m="med"><span>💊 Medicine<small>Shows when the next dose is allowed</small></span></button>' +
-    '<button type="button" class="btn" data-m="temp">🌡️ Temperature</button>' +
-    '<button type="button" class="btn" data-m="growth">⚖️ Weight and length</button>' +
-    '<button type="button" class="btn" data-m="first"><span>⭐ A first<small>First smile, first bath…</small></span></button>' +
-    '<button type="button" class="btn" data-m="note">📝 Note</button>' +
-    '</div></div>');
-  d.addEventListener('click', function (ev) {
-    var b = ev.target.closest('[data-m]'); if (!b) return;
-    var m = b.getAttribute('data-m'); d.close();
-    if (m === 'solids') openSolids(); else if (m === 'tummy') openTummy(); else if (m === 'bath') openBath(); else if (m === 'potty') openPotty();
-    else if (m === 'pump') openFeed(null, 'pump'); else if (m === 'med') openMed(); else if (m === 'temp') openTemp(); else if (m === 'growth') openGrowth();
-    else openText(m);
-  });
+// Everything else that can be logged: a button each on the Today screen, under Feed, Diaper and Sleep.
+var LOGS = [['solids', '🥣', 'Solids'], ['tummy', '🤸', 'Tummy time'], ['bath', '🛁', 'Bath'], ['potty', '🚽', 'Potty'], ['pump', '🫙', 'Pump'],
+  ['med', '💊', 'Medicine'], ['temp', '🌡️', 'Temp'], ['growth', '⚖️', 'Weight, length'], ['first', '⭐', 'A first'], ['note', '📝', 'Note']];
+function openLog(m) {
+  if (m === 'solids') openSolids(); else if (m === 'tummy') openTummy(); else if (m === 'bath') openBath(); else if (m === 'potty') openPotty();
+  else if (m === 'pump') openFeed(null, 'pump'); else if (m === 'med') openMed(); else if (m === 'temp') openTemp(); else if (m === 'growth') openGrowth();
+  else openText(m);
 }
 function openMed(x) {
   var dd = (x && x.d) || {}, names = {};
@@ -2199,7 +2194,7 @@ $app.addEventListener('click', function (ev) {
     case 'diaper': openDiaper(); break;
     case 'sleep': openSleep(); break;
     case 'wake': wake(); break;
-    case 'more': openMore(); break;
+    case 'log': openLog(b.getAttribute('data-m')); break;
     case 'remind': openRemind(); break;
     case 'night': nightOn(); break;
     case 'ai': openAI(); break;

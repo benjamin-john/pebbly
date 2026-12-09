@@ -139,7 +139,7 @@ const until = async (fn, ms) => { const t = Date.now(); while (Date.now() - t < 
   await a.waitForTimeout(500);
   await a.click('.run [data-act=wake]');
   check((await ents(a)).some(x => x.k === 'sleep' && x.end), 'woke up');
-  await a.click('[data-act=more]'); await a.click('dialog [data-m=med]');
+  await a.click('[data-act=log][data-m=med]');
   await a.fill('dialog [name=name]', 'Vitamin D'); await a.fill('dialog [name=dose]', '1 drop'); await a.fill('dialog [name=every]', '24');
   await a.click('dialog [type=submit]');
   check((await a.textContent('#top')).length > 0 && (await a.textContent('#view')).includes('Next dose allowed'), 'next dose shown');
