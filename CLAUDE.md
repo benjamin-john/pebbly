@@ -196,6 +196,12 @@ so simultaneous pushes merge cleanly. Answer words are a curated common list; gu
   off, can't set Clock alarms reliably (Chrome adds BROWSABLE to intents; the "Try the Clock app" link may do nothing) and
   can't create Android notification channels (an installed PWA gets one "General" channel).
   Test: `tests/littleones_test.js` (calls `lo_remind_tick(p_now)` directly; the test database has no pg_cron).
+  More kinds (`20261209000000_little_ones_more_kinds.sql`, only `_lo_put`'s list): solids (`d.f` foods list, `amt`, `like`, `react`;
+  History → Foods tried with common allergens ticked), tummy (a timer like sleep), bath, potty (`pee`/`poo`/`acc`). Charts tab: inline SVG
+  drawn from the log (day-by-day rhythm, sleep/feeds/bottle/diapers/tummy bars, tap a bar for the day). Growth percentiles: WHO LMS
+  tables inline (`WHO`, from pygrowup), needs `lo.sex`; corrected age when born 3+ weeks before `lo.due`. Next nap (`napGuess`, no AI):
+  age wake window (`WAKE`) blended with baby's own daytime wake windows near that time of day; "bedtime" near the usual bedtime,
+  nothing at night. Test: `tests/littleones_more_test.js`.
 - **Notifications** (`notifications`, `notify_types`, `notify_off`; `notify.js`): one table for every app. Rows are
   added by triggers on each app's tables (so app functions don't change), each for the event's hosts or for everyone
   who responded (`audience` 'host'/'guest'). Phones read only through `notify_feed` (one call for all their events:
