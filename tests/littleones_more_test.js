@@ -145,6 +145,12 @@ const local = ms => { const d = new Date(ms), p = n => String(n).padStart(2, '0'
   const wide = await a.evaluate(() => document.documentElement.scrollWidth);
   check(wide <= 360, 'no sideways scroll at 360px (' + wide + ')');
 
+  /* ---- the app shortcut opens the most recent space */
+  await a.goto(B + '?last'); await a.waitForSelector('.tabs');
+  check(new URL(a.url()).searchParams.get('d') === code, '?last opens the most recent space');
+  const fresh = await b.newPage(); await fresh.goto(B + '?last'); await fresh.waitForSelector('#createForm');
+  check(!new URL(fresh.url()).search, '?last with nothing saved shows the start page');
+  await fresh.close();
   check(!a.errs.length, 'page errors: ' + a.errs.join(' | '));
   await b.close();
   console.log(pass + ' passed, ' + fail + ' failed');

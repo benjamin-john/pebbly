@@ -945,6 +945,11 @@ function route() {
   if (window.keepAwake) keepAwake(false);
   if (NA.on) { hush(); NA.on = false; var ne = $('#night'); if (ne) ne.hidden = true; }
   var q = new URLSearchParams(location.search), code = q.get('d');
+  // ?last (the app icon's long-press shortcut): the space opened most recently on this phone, else the start page.
+  if (!code && q.has('last')) {
+    var r = recent()[0]; code = r ? r.code : '';
+    history.replaceState(null, '', baseUrl() + (code ? '?d=' + code : ''));
+  }
   if (!code) { renderHome(); return; }
   openSpace(code.trim().toLowerCase());
 }

@@ -15,11 +15,12 @@
     { "src": "/icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
   ],
   "shortcuts": [
-    { "name": "Yours", "short_name": "Yours", "description": "Your events, lists and maps", "url": "/#mine", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }] },
-    { "name": "RSVP", "url": "/rsvp/", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }] },
-    { "name": "Which Day Works?", "url": "/whichdayworks/", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }] },
-    { "name": "Poll", "url": "/poll/", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }] },
-    { "name": "Score Keeper", "url": "/score/", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }] },
-    { "name": "Kwiks", "url": "/kwiks/", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }] }
+    { "name": "Yours", "short_name": "Yours", "description": "Your events, lists and maps", "url": "/#mine", "icons": [{ "src": "/icons/shortcuts/yours.png", "sizes": "192x192", "type": "image/png", "purpose": "any" }] },
+    { "name": "RSVP", "url": "/rsvp/", "icons": [{ "src": "/icons/shortcuts/rsvp.png", "sizes": "192x192", "type": "image/png", "purpose": "any" }] },
+    { "name": "Which Day Works?", "url": "/whichdayworks/", "icons": [{ "src": "/icons/shortcuts/wdw.png", "sizes": "192x192", "type": "image/png", "purpose": "any" }] },
+    { "name": "Little Ones", "short_name": "Little Ones", "description": "Your most recent Little Ones", "url": "/littleones/?last", "icons": [{ "src": "/icons/shortcuts/little.png", "sizes": "192x192", "type": "image/png", "purpose": "any" }] },
+    { "name": "Poll", "url": "/poll/", "icons": [{ "src": "/icons/shortcuts/poll.png", "sizes": "192x192", "type": "image/png", "purpose": "any" }] },
+    { "name": "Score Keeper", "url": "/score/", "icons": [{ "src": "/icons/shortcuts/score.png", "sizes": "192x192", "type": "image/png", "purpose": "any" }] },
+    { "name": "Kwiks", "url": "/kwiks/", "icons": [{ "src": "/icons/shortcuts/kwiks.png", "sizes": "192x192", "type": "image/png", "purpose": "any" }] }
   ]
 }
