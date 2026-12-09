@@ -145,6 +145,32 @@ const local = ms => { const d = new Date(ms), p = n => String(n).padStart(2, '0'
   const wide = await a.evaluate(() => document.documentElement.scrollWidth);
   check(wide <= 360, 'no sideways scroll at 360px (' + wide + ')');
 
+  /* ---- export: a ZIP of CSVs that unzip reads, and JSON */
+  const fs = require('fs'), os = require('os'), path = require('path'), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'lo-export-'));
+  await a.evaluate(t => __lo.put({ id: 'gr60x', k: 'growth', at: t + 70 * 864e5, d: { g: 4500, cm: 55 } }), B0);   // 5 weeks corrected
+  await a.click('[data-act=menu]'); await a.click('dialog [data-m=export]');
+  let [dl] = await Promise.all([a.waitForEvent('download'), a.click('dialog [type=submit]')]);
+  check(/^little-ones-ben-amy-\d{4}-\d\d-\d\d\.zip$/.test(dl.suggestedFilename()), 'zip name: ' + dl.suggestedFilename());
+  const zf = path.join(dir, 'x.zip'); await dl.saveAs(zf);
+  const py = spawnSync('python3', ['-I', '-c', 'import sys,zipfile,csv,io,json\nz=zipfile.ZipFile(sys.argv[1]);assert z.testzip() is None\nout={n:list(csv.reader(io.StringIO(z.read(n).decode("utf-8-sig")))) for n in z.namelist()}\nprint(json.dumps(out))', zf], { encoding: 'utf8' });
+  check(py.status === 0, 'zip opens: ' + py.stderr);
+  const z = py.status === 0 ? JSON.parse(py.stdout) : {};
+  const names = Object.keys(z);
+  check(['all_entries.csv', 'daily_totals.csv', 'feeds.csv', 'diapers.csv', 'sleep.csv', 'solids.csv', 'tummy_time.csv', 'bath.csv', 'potty.csv', 'growth.csv'].every(n => names.includes(n)), 'csv files: ' + names.join(' '));
+  const solidsCsv = z['solids.csv'] || [];
+  check(solidsCsv[0] && solidsCsv[0].join() === 'time,foods,how_much,liked,possible_reaction,note,logged_by' && solidsCsv.some(r => r[1] === 'Banana; peanut butter' && r[3] === 'loved it'), 'solids csv: ' + JSON.stringify(solidsCsv[1]));
+  const growthCsv = z['growth.csv'] || [];
+  check(growthCsv[1] && growthCsv[1][7] === '' && growthCsv[2] && Number(growthCsv[2][7]) > 10 && Number(growthCsv[2][8]) > 10, 'growth csv has percentiles (none before the due date): ' + JSON.stringify(growthCsv.slice(1)));
+  check((z['all_entries.csv'] || []).length - 1 === (await ents(a)).length, 'every entry in all_entries.csv');
+  check((z['daily_totals.csv'] || []).length > 100, 'a row per day since birth');
+  await a.click('[data-act=menu]'); await a.click('dialog [data-m=export]'); await a.click('dialog .opt:has-text("JSON")');
+  if (SS) await a.screenshot({ path: SS + '/export.png' });
+  [dl] = await Promise.all([a.waitForEvent('download'), a.click('dialog [type=submit]')]);
+  const jf = path.join(dir, 'x.json'); await dl.saveAs(jf);
+  const J = JSON.parse(fs.readFileSync(jf, 'utf8'));
+  check(J.baby.sex === 'girl' && J.entries.length === (await ents(a)).length && J.entries.some(e => e.type === 'growth' && e.percentiles && e.percentiles.weight), 'json has everything');
+  check(await a.evaluate(() => JSON.parse(localStorage.getItem('pebbly_little_ui'))), 'format remembered');
+
   /* ---- the app shortcut opens the most recent space */
   await a.goto(B + '?last'); await a.waitForSelector('.tabs');
   check(new URL(a.url()).searchParams.get('d') === code, '?last opens the most recent space');

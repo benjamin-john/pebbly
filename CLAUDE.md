@@ -203,7 +203,9 @@ so simultaneous pushes merge cleanly. Answer words are a curated common list; gu
   age wake window (`WAKE`) blended with baby's own daytime wake windows near that time of day; "bedtime" near the usual bedtime,
   nothing at night. Today screen: Feed, Diaper, Sleep big, then a button per other kind (`LOGS`, `openLog`; no More menu).
   Growth charts use `lo.born` (no separate birthday). The app icon's long-press menu has "Little Ones" (`/littleones/?last`: the most recently opened space;
-  shortcut icons are `icons/shortcuts/*.png`, one per shortcut). Test: `tests/littleones_more_test.js`.
+  shortcut icons are `icons/shortcuts/*.png`, one per shortcut).
+  ⋯ → Export everything (`openExport`): JSON (`exportJson`) or a ZIP of CSVs (`exportCsvs`, one per kind + all_entries + daily_totals;
+  `zip()` writes a stored ZIP by hand, no library); made from the phone's copy, downloaded or shared as a file. Test: `tests/littleones_more_test.js`.
 - **Notifications** (`notifications`, `notify_types`, `notify_off`; `notify.js`): one table for every app. Rows are
   added by triggers on each app's tables (so app functions don't change), each for the event's hosts or for everyone
   who responded (`audience` 'host'/'guest'). Phones read only through `notify_feed` (one call for all their events:

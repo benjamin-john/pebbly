@@ -1318,7 +1318,7 @@ function extrasLine(t) {
 function viewHistory() {
   var now = Date.now(), n = ui().days === 30 ? 30 : 7, rows = [], maxSleep = 1;
   for (var i = 0; i < n; i++) { var ds = dayStart(now) - i * DAY; if (born() && ds + DAY < dayStart(born())) break; var t = totals(ds); t.day = ds; rows.push(t); if (t.sleep > maxSleep) maxSleep = t.sleep; }
-  var h = '<div class="dlgbtns" style="margin:0 0 14px"><button type="button" class="btn" data-act="ai">✨ Ask AI about this</button><button type="button" class="btn" data-act="doctor">🩺 For the doctor</button></div>';
+  var h = '<div class="dlgbtns" style="margin:0 0 14px"><button type="button" class="btn" data-act="ai">✨ Ask AI about this</button><button type="button" class="btn" data-act="doctor">🩺 For the doctor</button><button type="button" class="btn" data-act="export">📤 Export</button></div>';
   h += foodsSection();
   h += '<section class="card"><div class="cardhead"><h2>Each day</h2><button type="button" class="link" data-act="days">' + (n === 7 ? 'Show 30 days' : 'Show 7 days') + '</button></div>' +
     '<table class="days"><thead><tr><th>Day</th><th>Feeds</th><th>Wet</th><th>Dirty</th><th>Sleep</th></tr></thead><tbody>' + rows.map(function (t) {
@@ -2106,11 +2106,136 @@ function openDoctor() {
     '<div class="dlgbtns" style="margin-top:12px"><button type="button" class="btn primary" data-copy>Copy</button><button type="button" class="btn" data-close>Close</button></div></div>');
   $('[data-copy]', d).addEventListener('click', function () { copyText(t).then(function (ok) { toast(ok ? 'Copied.' : 'Couldn’t copy. Try again.'); }); });
 }
+/* ------------------------------------------------------------------ export */
+// Everything in the log (both phones' entries, pregnancy ones too) as one JSON file, or a ZIP of spreadsheets (CSV): one per
+// kind of entry, every entry in one list, and daily totals. Made on this phone from its copy; nothing is sent anywhere.
+function xTime(ms) { if (typeof ms !== 'number') return ''; var d = new Date(ms); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes()); }
+function xDate(ms) { return xTime(ms).slice(0, 10); }
+function xMins(x) { return typeof x.end === 'number' ? round((x.end - x.at) / MIN, 1) : ''; }
+function xAmt(v, u) { return v == null ? '' : round(amtIn(v, u), unit() === 'oz' ? 2 : 0); }
+function xWho(x) { return x.by ? who(x.by) : ''; }
+function yes(v) { return v ? 'yes' : ''; }
+function csvCell(v) {
+  if (v == null) return '';
+  if (typeof v === 'number') return String(v);
+  v = String(v);
+  if (/^[=+\-@\t\r]/.test(v)) v = "'" + v;                 // spreadsheets would run it as a formula
+  return /[",\n\r]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v;
+}
+function csv(head, rows) { return '﻿' + [head].concat(rows).map(function (r) { return r.map(csvCell).join(','); }).join('\r\n') + '\r\n'; }
+function exportName(ext) { var n = (babyName() || title()).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'baby'; return 'little-ones-' + n + '-' + xDate(Date.now()) + '.' + ext; }
+function exportCsvs() {
+  var u = unit(), files = [], all = entries(null);
+  function add(name, kinds, head, fn) { var l = entries(kinds); if (l.length) files.push([name, csv(head, l.map(fn))]); }
+  files.push(['all_entries.csv', csv(['start', 'end', 'minutes', 'type', 'details', 'logged_by'], all.map(function (x) { return [xTime(x.at), xTime(x.end), xMins(x), x.k, describe(x), xWho(x)]; }))]);
+  if (born()) {
+    var rows = [], b = dayStart(born());
+    for (var ds = b; ds <= dayStart(Date.now()); ds = dayStart(ds + DAY + 2 * HOUR)) {
+      var t = totals(ds);
+      rows.push([xDate(ds), t.feeds, t.bottles, xAmt(t.bottle, u), round(t.breast / MIN, 0), round(t.pumped, 1), t.wet, t.dirty, round(t.sleep / HOUR, 2), round(t.tummy / MIN, 0), t.solids, t.baths, t.potty, t.accidents]);
+    }
+    files.push(['daily_totals.csv', csv(['date', 'feeds', 'bottles', 'bottle_' + u, 'breastfeeding_minutes', 'pumped_' + u, 'wet_diapers', 'dirty_diapers', 'sleep_hours', 'tummy_minutes', 'solid_meals', 'baths', 'potty', 'accidents'], rows)]);
+  }
+  add('feeds.csv', ['feed', 'bottle', 'pump'], ['start', 'end', 'minutes', 'type', 'left_minutes', 'right_minutes', 'ended_on', 'bottle_' + u, 'milk', 'pumped_left_' + u, 'pumped_right_' + u, 'logged_by'], function (x) {
+    var d = x.d || {}, s = x.k === 'feed' ? feedSecs(x) : null;
+    return [xTime(x.at), xTime(x.end), xMins(x), x.k === 'feed' ? 'breast' : x.k, s ? round(s.l / 60, 1) : '', s ? round(s.r / 60, 1) : '', d.last === 'L' ? 'left' : d.last === 'R' ? 'right' : '',
+      x.k === 'bottle' ? xAmt(d.amt, d.unit) : '', x.k === 'bottle' ? d.milk === 'formula' ? 'formula' : 'breast milk' : '', x.k === 'pump' ? xAmt(d.l, d.unit) : '', x.k === 'pump' ? xAmt(d.r, d.unit) : '', xWho(x)];
+  });
+  add('diapers.csv', 'diaper', ['time', 'wet', 'dirty', 'note', 'logged_by'], function (x) { return [xTime(x.at), yes(x.d.wet), yes(x.d.dirty), x.d.note || '', xWho(x)]; });
+  add('sleep.csv', 'sleep', ['start', 'end', 'minutes', 'logged_by'], function (x) { return [xTime(x.at), xTime(x.end), xMins(x), xWho(x)]; });
+  add('tummy_time.csv', 'tummy', ['start', 'end', 'minutes', 'logged_by'], function (x) { return [xTime(x.at), xTime(x.end), xMins(x), xWho(x)]; });
+  add('solids.csv', 'solids', ['time', 'foods', 'how_much', 'liked', 'possible_reaction', 'note', 'logged_by'], function (x) {
+    return [xTime(x.at), foodsOf(x).join('; '), AMT[x.d.amt] || '', LIKE[x.d.like] || '', yes(x.d.react), x.d.note || '', xWho(x)];
+  });
+  add('bath.csv', 'bath', ['time', 'note', 'logged_by'], function (x) { return [xTime(x.at), x.d.note || '', xWho(x)]; });
+  add('potty.csv', 'potty', ['time', 'pee', 'poop', 'accident', 'note', 'logged_by'], function (x) { return [xTime(x.at), yes(x.d.pee), yes(x.d.poo), yes(x.d.acc), x.d.note || '', xWho(x)]; });
+  add('medicine.csv', 'med', ['time', 'medicine', 'dose', 'every_hours', 'logged_by'], function (x) { return [xTime(x.at), x.d.name || '', x.d.dose || '', x.d.every || '', xWho(x)]; });
+  add('temperature.csv', 'temp', ['time', 'temperature_' + tunit(), 'logged_by'], function (x) { var d = x.d, v = d.unit === tunit() ? d.v : tunit() === 'F' ? d.v * 9 / 5 + 32 : (d.v - 32) * 5 / 9; return [xTime(x.at), round(v, 1), xWho(x)]; });
+  add('growth.csv', 'growth', ['date', 'weight_kg', 'weight_lb', 'length_cm', 'length_in', 'head_cm', 'head_in', 'weight_percentile', 'length_percentile', 'head_percentile', 'logged_by'], function (x) {
+    var d = x.d, p = function (ind, v) { var q = v ? percentile(ind, v, x.at) : null; return q == null ? '' : round(q, 1); };
+    return [xDate(x.at), d.g ? round(d.g / 1000, 3) : '', d.g ? round(d.g / 453.592, 2) : '', d.cm || '', d.cm ? round(d.cm / 2.54, 2) : '', d.head || '', d.head ? round(d.head / 2.54, 2) : '',
+      p('w', d.g), p('l', d.cm), p('h', d.head), xWho(x)];
+  });
+  add('firsts.csv', 'first', ['time', 'what', 'logged_by'], function (x) { return [xTime(x.at), x.d.t || '', xWho(x)]; });
+  add('notes.csv', 'note', ['time', 'note', 'logged_by'], function (x) { return [xTime(x.at), x.d.t || '', xWho(x)]; });
+  add('contractions.csv', 'contraction', ['start', 'end', 'seconds', 'strength', 'logged_by'], function (x) { return [xTime(x.at), xTime(x.end), typeof x.end === 'number' ? Math.round((x.end - x.at) / 1000) : '', strength(x.d.str), xWho(x)]; });
+  add('kick_counts.csv', 'kicks', ['start', 'end', 'minutes', 'kicks', 'logged_by'], function (x) { return [xTime(x.at), xTime(x.end), xMins(x), x.d.n || 0, xWho(x)]; });
+  add('water_broke.csv', 'water', ['time', 'note', 'logged_by'], function (x) { return [xTime(x.at), x.d.note || '', xWho(x)]; });
+  return files;
+}
+function exportJson() {
+  var L = lo(), b = born();
+  return JSON.stringify({
+    app: 'Pebbly Little Ones', exported: new Date().toISOString(), link: shareUrl(CODE),
+    baby: { name: babyName() || null, born: b ? new Date(b).toISOString() : null, due: L.due || null, sex: sex() || null },
+    parents: { a: S.p.a || null, b: S.p.b || null },
+    units: { amounts: 'as logged (each entry has its unit)', weight: 'grams (g)', length: 'cm', temperature: 'as logged' },
+    settings: L,
+    entries: entries(null).map(function (x) {
+      var o = { id: x.id, type: x.k, start: new Date(x.at).toISOString(), end: typeof x.end === 'number' ? new Date(x.end).toISOString() : null,
+        details: describe(x), logged_by: xWho(x) || null, data: x.d || {} };
+      if (x.k === 'growth') { var ps = {}; growthPcts(x).forEach(function (p) { ps[p[0].toLowerCase()] = round(p[1], 1); }); if (Object.keys(ps).length) o.percentiles = ps; }
+      return o;
+    })
+  }, null, 2);
+}
+// A plain ZIP (stored, not compressed: the CSVs are small), so any phone or computer can open it.
+var CRC = (function () { var t = [], c, n, k; for (n = 0; n < 256; n++) { c = n; for (k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+function crc32(b) { var c = 0xFFFFFFFF; for (var i = 0; i < b.length; i++) c = CRC[(c ^ b[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; }
+function zip(files) {
+  var enc = new TextEncoder(), parts = [], central = [], off = 0, d = new Date();
+  var time = (d.getHours() << 11) | (d.getMinutes() << 5) | (d.getSeconds() >> 1), date = ((d.getFullYear() - 1980) << 9) | ((d.getMonth() + 1) << 5) | d.getDate();
+  function hdr(size) { var b = new Uint8Array(size); return { b: b, v: new DataView(b.buffer) }; }
+  files.forEach(function (f) {
+    var name = enc.encode(f[0]), data = enc.encode(f[1]), crc = crc32(data), h = hdr(30), c = hdr(46);
+    h.v.setUint32(0, 0x04034b50, true); h.v.setUint16(4, 20, true); h.v.setUint16(6, 0x0800, true); h.v.setUint16(8, 0, true);
+    h.v.setUint16(10, time, true); h.v.setUint16(12, date, true); h.v.setUint32(14, crc, true); h.v.setUint32(18, data.length, true); h.v.setUint32(22, data.length, true);
+    h.v.setUint16(26, name.length, true);
+    c.v.setUint32(0, 0x02014b50, true); c.v.setUint16(4, 20, true); c.v.setUint16(6, 20, true); c.v.setUint16(8, 0x0800, true); c.v.setUint16(10, 0, true);
+    c.v.setUint16(12, time, true); c.v.setUint16(14, date, true); c.v.setUint32(16, crc, true); c.v.setUint32(20, data.length, true); c.v.setUint32(24, data.length, true);
+    c.v.setUint16(28, name.length, true); c.v.setUint32(42, off, true);
+    parts.push(h.b, name, data); central.push(c.b, name);
+    off += 30 + name.length + data.length;
+  });
+  var cdSize = central.reduce(function (s, b) { return s + b.length; }, 0), e = hdr(22);
+  e.v.setUint32(0, 0x06054b50, true); e.v.setUint16(8, files.length, true); e.v.setUint16(10, files.length, true); e.v.setUint32(12, cdSize, true); e.v.setUint32(16, off, true);
+  return new Blob(parts.concat(central, [e.b]), { type: 'application/zip' });
+}
+function exportFile(fmt) {
+  return fmt === 'json' ? new File([exportJson()], exportName('json'), { type: 'application/json' }) : new File([zip(exportCsvs())], exportName('zip'), { type: 'application/zip' });
+}
+function openExport() {
+  var n = entries(null).length;
+  var d = dialog('<form novalidate autocomplete="off">' + head('📤 Export everything') +
+    '<p class="hint" style="margin-bottom:14px">' + plural(n, 'entry', 'entries') + ' from both phones, made on this phone. Nothing is sent anywhere.</p>' +
+    '<fieldset><legend>Format</legend><div class="opts">' +
+      '<label class="opt"><input type="radio" name="fmt" value="zip"' + (ui().xfmt === 'json' ? '' : ' checked') + '><span style="flex-direction:column;align-items:flex-start;justify-content:center;gap:2px">📊 Spreadsheets (ZIP of CSV files)<small class="hint" style="font-weight:400">One file per kind (feeds, diapers, sleep…), every entry, and daily totals. Opens in Google Sheets or Excel.</small></span></label>' +
+      '<label class="opt"><input type="radio" name="fmt" value="json"' + (ui().xfmt === 'json' ? ' checked' : '') + '><span style="flex-direction:column;align-items:flex-start;justify-content:center;gap:2px">🧾 JSON<small class="hint" style="font-weight:400">One file with everything, for other apps or safekeeping.</small></span></label>' +
+    '</div></fieldset>' +
+    '<div class="dlgbtns"><button type="submit" class="btn primary">⬇️ Download</button>' + (navigator.canShare ? '<button type="button" class="btn" data-share>Share…</button>' : '') + '</div>' +
+    (navigator.canShare ? '<p class="note">Share sends the file to Drive, email or another app.</p>' : '') + '</form>');
+  var f = $('form', d);
+  function file() { var fmt = radio(f, 'fmt'); setUi('xfmt', fmt); return exportFile(fmt); }
+  f.addEventListener('submit', function (ev) {
+    ev.preventDefault();
+    var fl = file(), url = URL.createObjectURL(fl), a = document.createElement('a');
+    a.href = url; a.download = fl.name; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 60000);
+    d.close(); toast('Saved ' + fl.name + ' to Downloads.');
+  });
+  var sh = $('[data-share]', d);
+  if (sh) sh.addEventListener('click', function () {
+    var fl = file();
+    if (!navigator.canShare({ files: [fl] })) { toast('This phone can’t share files from here. Use Download.'); return; }
+    navigator.share({ files: [fl] }).then(function () { d.close(); }, function () {});
+  });
+}
 function openMenu() {
   var m = mode(), isOwner = D && D.isOwner;
   var d = dialog('<div class="in">' + head('Options') + '<div class="menu">' +
     '<button type="button" class="btn" data-m="ai"><span>✨ Ask AI about your log<small>Copy it with a question for ChatGPT, Gemini or Claude</small></span></button>' +
     (born() ? '<button type="button" class="btn" data-m="doctor"><span>🩺 For the doctor<small>A short summary for a checkup</small></span></button>' : '') +
+    '<button type="button" class="btn" data-m="export"><span>📤 Export everything<small>Spreadsheets (CSV) or JSON</small></span></button>' +
     (born() ? '<button type="button" class="btn" data-m="remind"><span>⏰ Feed reminders<small>' + esc(remind().on ? remindText() : 'Alerts when it’s time to feed, day or night') + '</small></span></button>' : '') +
     '<button type="button" class="btn" data-m="settings"><span>⚙️ Settings<small>Due date, name, hospital number, units</small></span></button>' +
     '<button type="button" class="btn" data-m="share"><span>🔗 Share the link<small>For ' + esc(who(other())) + ', or a grandparent or sitter who helps log</small></span></button>' +
@@ -2128,7 +2253,7 @@ function openMenu() {
     var k = b.getAttribute('data-m');
     d.close();
     if (k === 'remind') openRemind();
-    else if (k === 'ai') openAI(); else if (k === 'doctor') openDoctor(); else if (k === 'settings') openSettings(); else if (k === 'share') shareLink();
+    else if (k === 'ai') openAI(); else if (k === 'doctor') openDoctor(); else if (k === 'export') openExport(); else if (k === 'settings') openSettings(); else if (k === 'share') shareLink();
     else if (k === 'born') openBorn();
     else if (k === 'switch') { setPref('me', other()); render({}); toast('Now logging as ' + who(me()) + '.'); }
     else if (k === 'mode') { setUi('mode', m === 'baby' ? 'bump' : 'baby'); setUi('tab', undefined); render({}); }
@@ -2204,6 +2329,7 @@ $app.addEventListener('click', function (ev) {
     case 'night': nightOn(); break;
     case 'ai': openAI(); break;
     case 'doctor': openDoctor(); break;
+    case 'export': openExport(); break;
     case 'days': setUi('days', ui().days === 30 ? 7 : 30); render({}); break;
     case 'cdays': setUi('cdays', Number(b.getAttribute('data-v'))); render({}); break;
     case 'gind': setUi('gind', b.getAttribute('data-v')); render({}); break;
@@ -2222,7 +2348,7 @@ setInterval(function () { if (document.visibilityState === 'visible') sync(); },
 // for tests
 window.__lo = { entries: function () { return JSON.parse(JSON.stringify(E)); }, state: function () { return S && JSON.parse(JSON.stringify(S)); },
   pattern: pattern, totals: totals, aiPrompt: function (k, kinds, days) { return aiPrompt(ASKS[k], kinds || ASKS[k].kinds, days || ASKS[k].days); },
-  doctorText: doctorText, put: put, percentile: percentile, napGuess: napGuess, foodsTried: foodsTried, alarm: function () { return { on: NA.on, ringing: NA.ringing, at: alarmAt() }; }, sync: sync, queue: function () { return queue(); } };
+  doctorText: doctorText, exportJson: exportJson, exportCsvs: exportCsvs, put: put, percentile: percentile, napGuess: napGuess, foodsTried: foodsTried, alarm: function () { return { on: NA.on, ringing: NA.ringing, at: alarmAt() }; }, sync: sync, queue: function () { return queue(); } };
 route();
 })();
 </script>
