@@ -109,7 +109,14 @@ source) stops at a memory cap; big puzzles (e.g. 8 colors, 1 empty rod) then sho
 Word Dash (`/worddash/`) races all phones on one word at once (no turns): each phone only writes its own
 `boards[pid]`, and the winner (earliest solve time) and round end are worked out from the boards, never stored,
 so simultaneous pushes merge cleanly. Answer words are a curated common list; guesses check a larger list
-(MIT `word-list` package), both inline in the page (`tests/worddash_test.js`). `PebblySync.canAct(pid)` / `hasPhone(pid)` /
+(MIT `word-list` package), both inline in the page (`tests/worddash_test.js`). Banana for Scale (`/banana/`, kind `banana`): measuring guessing game. A wheel (`UNITS`, sizes in inches; custom units and
+on/off in `pebbly_banana_units`) picks the unit; guesses are `cur.g[pid]` (one decimal, hidden until the reveal; locked in on
+an on-screen keypad), the picker measures (ft/in/eighths or cm, stored as inches in `cur.a`), `score()` ranks them (bullseye
+within 2% or same tenth = 10 and first place; then 5/3/2, ties share a place). Pass the phone: after locking in, players
+without a phone of their own are listed to hand the phone to (per-phone state `V`, never shared). Test: `tests/banana_test.js`.
+The host's "Playing together" screen (`showCode` in sync.js) shows a QR code (encoder copied from Live Quiz), the code or
+the link (choice kept in `pebbly_play_view`) and who has joined so far, updated live.
+`PebblySync.canAct(pid)` / `hasPhone(pid)` /
 `me()` / `isHost()` drive turn guards ("Waiting for Amy…" with a "play for them" override).
 
 ## Supabase

@@ -18,6 +18,7 @@ Static site served by GitHub Pages at https://pebbly.dev.
 | `/wishlist/` | Wishlist: a group's wish lists (item, optional link and notes, in order of preference); others mark what they're buying, and the person who wished never sees it (Supabase `wish_*`) |
 | `/teams/` | Team Picker: random teams, pick someone, shuffle turn order |
 | `/timer/` | Game Timer: turn clock (time bank or per turn) and countdown with buzzer |
+| `/banana/` | Banana for Scale: measuring guessing game; a wheel picks a silly unit (bananas, gummy bears…), everyone guesses, the picker measures, closest wins; pass the phone for people without one, play together |
 | `/bracket/` | Bracket: knockout tournament (2–64, seeded byes, scores), shareable live with a code |
 | `/live/` | Live Quiz: Kahoot/Slido-style quiz or poll for a room; projector view with QR join, phones answer, live percentages, optional names and CSV results (Supabase `live_*`) |
 | `/join/` | Join page for Live Quiz: attendees enter the 5-letter code (or scan the QR) and answer; nothing else |

@@ -1,0 +1,870 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<script src="/theme.js"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#2F7A63">
+<title>Banana for Scale</title>
+<link rel="icon" type="image/png" href="/icons/favicon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Figtree:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  color-scheme:light dark;
+  --bg:#F4F6F5; --surface:#FFFFFF; --ink:#1F2A27; --muted:#5D6B66; --line:#DDE4E1; --field:#B4C2BC;
+  --brand:#2F7A63; --brand-ink:#FFFFFF; --brand-t:#E6F2ED; --lead:#F2C230; --lead-t:#FBF0CC; --no:#CC423D; --no-t:#F6DAD8;
+  --key:#E4EAE7;
+  --head:"Bricolage Grotesque","Trebuchet MS",system-ui,sans-serif;
+  --body:"Figtree",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme=light]){--bg:#141A18; --surface:#1D2522; --ink:#E3EBE8; --muted:#9AABA5; --line:#2C3833; --field:#3E4C46;
+    --brand:#6CC4A4; --brand-ink:#0F1F19; --brand-t:#1F3A31; --lead:#E3B23C; --lead-t:#3A3218; --no:#F07A75; --no-t:#3D2221; --key:#2A3430; color-scheme:dark; }
+}
+:root[data-theme=dark]{--bg:#141A18; --surface:#1D2522; --ink:#E3EBE8; --muted:#9AABA5; --line:#2C3833; --field:#3E4C46;
+    --brand:#6CC4A4; --brand-ink:#0F1F19; --brand-t:#1F3A31; --lead:#E3B23C; --lead-t:#3A3218; --no:#F07A75; --no-t:#3D2221; --key:#2A3430; color-scheme:dark; }
+:root[data-theme=light]{color-scheme:light;}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 16px/1.45 var(--body)}
+button{font:inherit;color:inherit}
+[hidden]{display:none !important}
+.wrap{max-width:640px;margin:0 auto;padding:12px 16px calc(32px + env(safe-area-inset-bottom))}
+h1{font:800 28px/1.15 var(--head);margin:8px 0 4px}
+h2{font:600 13px/1 var(--body);text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin:0 0 12px}
+.lead{margin:0 0 16px;color:var(--muted)}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:12px}
+.btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:52px;padding:0 14px;border:0;border-radius:12px;
+  background:var(--brand);color:var(--brand-ink);font-weight:600;font-size:17px;cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation;text-align:center;line-height:1.15}
+.btn:active{transform:scale(.98)}
+.btn:disabled{opacity:.4;cursor:default;transform:none}
+.btn.ghost{background:transparent;color:var(--brand);border:1.5px solid var(--brand)}
+.btn.plain{background:var(--surface);color:var(--ink);border:1px solid var(--line)}
+.link{border:0;background:none;color:var(--brand);font-weight:600;font-size:15px;padding:10px 6px;min-height:44px;cursor:pointer;text-decoration:underline}
+.btn:focus-visible,.icon-btn:focus-visible,input:focus-visible,select:focus-visible,button:focus-visible{outline:3px solid var(--brand);outline-offset:2px}
+input[type=text],input[type=number],select{width:100%;min-height:48px;padding:10px 12px;border:1px solid var(--field);border-radius:10px;background:var(--surface);color:var(--ink);font:500 17px/1.2 var(--body)}
+.icon-btn{flex:none;width:44px;height:44px;display:grid;place-items:center;border:1px solid var(--line);border-radius:10px;background:var(--surface);
+  color:var(--ink);font-size:18px;cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+.icon-btn:disabled{opacity:.3;cursor:default}
+.icon-btn.x{color:var(--no)}
+.hint{color:var(--muted);font-size:14px;margin:8px 0 0}
+.stack{display:grid;gap:10px}
+.center{text-align:center}
+
+/* ---------- Setup ---------- */
+.opt{margin-top:14px}
+.opt>span,.lbl{display:block;font-weight:600;margin-bottom:8px}
+.plist{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.plist li{display:flex;gap:6px;align-items:center}
+.plist .num{width:22px;flex:none;text-align:center}
+.plist input{flex:1;min-width:0}
+.addrow{display:flex;gap:8px;margin-top:10px}
+.addrow input{flex:1;min-width:0}
+.addrow .btn{width:auto;min-height:48px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.chips:empty{display:none}
+.chip{display:inline-flex;align-items:center;min-height:36px;border:1px solid var(--line);border-radius:999px;background:var(--bg);font-size:15px;overflow:hidden}
+.chip .add{padding:0 6px 0 12px;min-height:36px;border:0;background:none;cursor:pointer;font-weight:500}
+.chip .add::before{content:"+ ";color:var(--brand);font-weight:700}
+.chip .forget{width:32px;min-height:36px;border:0;background:none;color:var(--muted);cursor:pointer}
+.stepper{display:flex;align-items:center;gap:12px}
+.stepper b{font:800 26px/1 var(--head);min-width:36px;text-align:center}
+.ulist{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.utog{display:flex;align-items:center;gap:8px;min-height:44px;padding:4px 10px;border:1px solid var(--line);border-radius:10px;cursor:pointer;font-size:15px;line-height:1.2}
+.utog input{width:20px;height:20px;flex:none;accent-color:var(--brand)}
+.utog .ue{flex:none;width:28px;text-align:center;font-size:20px}
+.utog .ue.t{font:800 14px/1 var(--head)}
+.utog small{display:block;color:var(--muted);font-size:12px}
+.utog .del{margin-left:auto;border:0;background:none;color:var(--no);font-size:16px;min-width:32px;min-height:32px;cursor:pointer}
+.newunit{display:grid;grid-template-columns:64px 1fr;gap:8px;margin-top:10px}
+.newunit .size{grid-column:1 / -1;display:flex;gap:8px}
+.newunit .size input{flex:1}
+.newunit .size select{width:auto}
+
+/* ---------- Play ---------- */
+.topbar{display:flex;align-items:center;gap:10px;margin:0 0 8px}
+.topbar .title{flex:1;min-width:0}
+.topbar h1{font-size:22px;margin:0}
+.topbar .sub{color:var(--muted);font-size:13px}
+.scores{display:flex;gap:6px;overflow-x:auto;margin:0 -16px 10px;padding:0 16px 2px;scrollbar-width:none}
+.sc{flex:none;display:flex;align-items:center;gap:6px;padding:6px 10px;border:1px solid var(--line);border-radius:10px;background:var(--surface);font-size:14px;font-weight:600}
+.sc b{font:800 16px/1 var(--head)}
+.sc.pick{border-color:var(--brand);background:var(--brand-t)}
+.q{font:800 24px/1.2 var(--head);margin:4px 0 6px;text-align:center}
+.q .u{white-space:nowrap}
+.status{color:var(--muted);text-align:center;margin:0 0 12px}
+.dims{display:flex;flex-wrap:wrap;gap:6px}
+.dim{min-height:44px;padding:0 14px;border:1px solid var(--line);border-radius:999px;background:var(--bg);cursor:pointer;font-weight:600;font-size:15px}
+.dim[aria-pressed=true]{border:2px solid var(--brand);background:var(--brand-t)}
+
+.wheelbox{position:relative;width:min(300px,82vw);aspect-ratio:1;margin:6px auto 14px}
+.wheelbox svg{display:block;width:100%;height:100%}
+#wheelSvg{transform-origin:50% 50%;will-change:transform;pointer-events:none}
+.pointer{position:absolute;left:50%;top:-6px;transform:translateX(-50%);width:0;height:0;border-left:14px solid transparent;border-right:14px solid transparent;
+  border-top:26px solid var(--ink);filter:drop-shadow(0 2px 2px rgba(0,0,0,.25));z-index:1}
+.hub{position:absolute;left:50%;top:50%;width:54px;height:54px;transform:translate(-50%,-50%);border-radius:50%;background:var(--surface);
+  border:3px solid var(--ink);display:grid;place-items:center;font-size:26px}
+.landed{font:800 26px/1.2 var(--head);text-align:center;margin:0 0 4px}
+@keyframes pop{0%{transform:scale(.6);opacity:0}70%{transform:scale(1.08)}100%{transform:scale(1);opacity:1}}
+.landed.pop{animation:pop .45s ease both}
+@media (prefers-reduced-motion:reduce){.landed.pop{animation:none}}
+
+.unitpill{display:flex;align-items:center;justify-content:center;gap:8px;margin:0 auto 6px;font-size:40px;line-height:1}
+.unitpill.t{font:800 34px/1 var(--head)}
+.gshow{font:800 44px/1 var(--head);text-align:center;min-height:52px;margin:6px 0 2px;letter-spacing:.02em}
+.gshow.empty{color:var(--muted);font-weight:600;font-size:22px;display:grid;place-items:center}
+.gunit{text-align:center;color:var(--muted);margin:0 0 10px}
+.keypad{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;max-width:420px;margin:0 auto}
+.kk{min-height:56px;border:0;border-radius:12px;background:var(--key);font:700 24px/1 var(--body);cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation;user-select:none}
+.kk:active{filter:brightness(.88)}
+.kk.fn{font-size:18px}
+.kk.go{background:var(--brand);color:var(--brand-ink);font-size:17px;grid-column:span 2}
+.kk.go:disabled{opacity:.4}
+.who{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.who li{display:flex;align-items:center;gap:10px;min-height:40px;padding:0 4px;border-bottom:1px solid var(--line)}
+.who li span{flex:1}
+.who .ok{color:var(--brand);font-weight:700}
+.who .wait{color:var(--muted)}
+.big{font:800 30px/1.2 var(--head);text-align:center;margin:10px 0}
+.measure{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
+.measure label{display:block;font-size:13px;color:var(--muted);font-weight:600;margin-bottom:4px}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;border:1px solid var(--line);border-radius:12px;background:var(--bg);margin-bottom:12px}
+.seg button{min-height:44px;border:0;border-radius:9px;background:transparent;font-weight:600;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--brand);color:var(--brand-ink)}
+.answer{text-align:center;margin:0 0 12px}
+.answer .n{font:800 32px/1.15 var(--head)}
+.answer small{display:block;color:var(--muted)}
+.rank{list-style:none;margin:0;padding:0}
+.rank li{display:flex;align-items:center;gap:10px;padding:10px 4px;border-bottom:1px solid var(--line)}
+.rank .pl{width:34px;flex:none;text-align:center;font-size:22px}
+.rank .nm{flex:1;min-width:0}
+.rank .nm small{display:block;color:var(--muted);font-size:13px}
+.rank .pt{font:800 20px/1 var(--head);min-width:44px;text-align:right}
+.rank li.bull{background:var(--lead-t);border-radius:10px}
+.final .rank .pt{font-size:24px}
+.trophy{font-size:64px;text-align:center;line-height:1;margin:8px 0}
+
+/* dialogs */
+dialog{width:min(560px,calc(100% - 24px));max-height:calc(100dvh - 40px);padding:0;border:0;border-radius:18px;background:var(--bg);color:var(--ink);box-shadow:0 20px 60px rgba(0,0,0,.35)}
+dialog::backdrop{background:rgba(10,20,16,.55)}
+.dlg{padding:16px;overflow:auto;max-height:calc(100dvh - 40px)}
+.dlghead{display:flex;align-items:center;gap:10px;margin-bottom:12px}
+.dlghead h3{flex:1;margin:0;font:800 22px/1.2 var(--head)}
+.book h4{font:800 18px/1.2 var(--head);margin:18px 0 6px}
+.book p,.book li{margin:4px 0}
+.book ol,.book ul{padding-left:22px;margin:4px 0}
+.pts{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;margin:6px 0}
+.pts b{font:800 18px/1.3 var(--head);text-align:right}
+.bunits{display:grid;grid-template-columns:1fr 1fr;gap:2px 10px;font-size:15px}
+.hist{list-style:none;margin:0;padding:0}
+.hist li{padding:10px 2px;border-bottom:1px solid var(--line)}
+.hist small{color:var(--muted)}
+</style>
+<script src="/keepawake.js"></script>
+<script src="/play/sync.js"></script>
+<script src="/nav.js"></script>
+</head>
+<body>
+
+<!-- ================= Setup ================= -->
+<main class="wrap" id="setup" hidden>
+  <h1>🍌 Banana for Scale</h1>
+  <p class="lead">Pick something in the room, spin for a silly unit, and guess how many bananas long it is. Closest guess wins.</p>
+  <div id="psJoin"></div>
+
+  <section class="card">
+    <h2>Players</h2>
+    <ul class="plist" id="setupPlayers"></ul>
+    <form class="addrow" id="addPlayerForm">
+      <input type="text" id="newPlayer" maxlength="16" placeholder="Add a player" autocomplete="off" enterkeyhint="done" aria-label="New player name">
+      <button class="btn" type="submit">Add</button>
+    </form>
+    <div class="chips" id="playerChips"></div>
+    <p class="hint">Add everyone, with or without a phone. People without a phone get handed one to guess.</p>
+  </section>
+
+  <section class="card">
+    <h2>Rounds</h2>
+    <div class="stepper">
+      <button class="icon-btn" type="button" id="roundsDown" aria-label="Fewer rounds">−</button>
+      <b id="roundsN">3</b>
+      <button class="icon-btn" type="button" id="roundsUp" aria-label="More rounds">+</button>
+    </div>
+    <p class="hint">In each round, everyone takes one turn picking the thing to measure.</p>
+  </section>
+
+  <section class="card">
+    <h2>On the wheel</h2>
+    <div class="ulist" id="unitList"></div>
+    <p class="lbl" style="margin-top:14px">Add your own</p>
+    <div class="newunit">
+      <input type="text" id="nuEmoji" maxlength="4" placeholder="👟" aria-label="Emoji (optional)">
+      <input type="text" id="nuName" maxlength="24" placeholder="Name, like Dad’s shoe" aria-label="Name">
+      <div class="size">
+        <input type="number" id="nuSize" inputmode="decimal" min="0" step="any" placeholder="How long is one?" aria-label="Size">
+        <select id="nuUnit" aria-label="Size unit"><option value="in">inches</option><option value="cm">cm</option></select>
+        <button class="btn" type="button" id="nuAdd" style="width:auto">Add</button>
+      </div>
+    </div>
+    <p class="hint" id="nuHint">Measure it once, then it can show up on the wheel.</p>
+  </section>
+
+  <div id="psSetup"></div>
+  <div class="stack">
+    <button class="btn" id="startBtn" type="button">Start</button>
+    <button class="btn ghost" id="backBtn" type="button" hidden>Back to current game</button>
+    <button class="btn plain" id="bookBtn" type="button">📖 Rulebook</button>
+  </div>
+</main>
+
+<!-- ================= Play ================= -->
+<main class="wrap" id="play" hidden>
+  <div class="topbar">
+    <div class="title"><h1>Banana for Scale</h1><div class="sub" id="sub"></div></div>
+    <button class="icon-btn" id="menuBtn" type="button" aria-label="Menu" title="Menu">☰</button>
+  </div>
+  <div id="psBadge" hidden></div>
+  <div class="scores" id="scores" aria-label="Scores"></div>
+  <div id="top"></div>
+  <div id="wheelArea" hidden>
+    <div class="wheelbox"><div class="pointer" aria-hidden="true"></div><svg id="wheelSvg" viewBox="-100 -100 200 200" aria-hidden="true"><g id="wheel"></g></svg><div class="hub" aria-hidden="true">🍌</div></div>
+  </div>
+  <div id="stage"></div>
+</main>
+
+<!-- ================= Menu ================= -->
+<dialog id="menuDlg">
+  <div class="dlg">
+    <div class="dlghead"><h3>Menu</h3><button class="icon-btn" type="button" data-close aria-label="Close">✕</button></div>
+    <div class="stack">
+      <button class="btn plain" type="button" id="mUndo">↶ Undo</button>
+      <button class="btn plain" type="button" id="mHist">📋 Scores and past turns</button>
+      <button class="btn plain" type="button" id="mBook">📖 Rulebook</button>
+      <button class="btn plain" type="button" id="mSetup">New game</button>
+    </div>
+  </div>
+</dialog>
+
+<dialog id="bookDlg">
+  <div class="dlg book">
+    <div class="dlghead"><h3>📖 Rulebook</h3><button class="icon-btn" type="button" data-close aria-label="Close">✕</button></div>
+    <p><b>The idea:</b> guess how big something is, measured in something silly. “How long is the couch, in bananas?”</p>
+    <h4>You need</h4>
+    <p>2 or more players, a tape measure, and at least one phone.</p>
+    <h4>Each turn</h4>
+    <ol>
+      <li><b>Pick.</b> The picker chooses something in the room and what to measure: length, width, height, around or across.</li>
+      <li><b>Spin.</b> The wheel picks the unit. One free re-spin per turn.</li>
+      <li><b>Guess.</b> Everyone guesses, the picker too. Guesses stay hidden until the end.</li>
+      <li><b>Measure.</b> The picker measures it with a tape measure and types it in (feet and inches, or cm). The app does the math.</li>
+      <li><b>Reveal!</b> The closest guesses score points.</li>
+    </ol>
+    <h4>Points</h4>
+    <div class="pts">
+      <b>10</b><span>🎯 Bullseye: within 2% of the real answer</span>
+      <b>5</b><span>🥇 Closest</span>
+      <b>3</b><span>🥈 Second closest</span>
+      <b>2</b><span>🥉 Third closest</span>
+    </div>
+    <p>A bullseye counts as first place. Ties share the points for that place, and the next person takes the next place.</p>
+    <h4>Guessing</h4>
+    <p>You can guess with one decimal place: 2.5 bananas, 0.3 basketballs. Tap <b>½</b> for a half.</p>
+    <h4>No phone? No problem</h4>
+    <p>Add everyone’s name at the start. After you lock in your guess, tap a name and hand them your phone. They guess, lock in, and hand it back.</p>
+    <h4>Winning</h4>
+    <p>In each round, everyone takes one turn as the picker. Most points after the last round wins.</p>
+    <h4>On the wheel</h4>
+    <div class="bunits" id="bookUnits"></div>
+    <p class="hint">Each unit’s size is shown after the reveal.</p>
+    <h4>Tips</h4>
+    <ul>
+      <li>Measure in a straight line, end to end.</li>
+      <li>For “around”, wrap the tape around the widest part.</li>
+      <li>Say what you’re measuring out loud before anyone guesses.</li>
+    </ul>
+  </div>
+</dialog>
+
+<dialog id="histDlg">
+  <div class="dlg">
+    <div class="dlghead"><h3>Scores</h3><button class="icon-btn" type="button" data-close aria-label="Close">✕</button></div>
+    <div id="histBody"></div>
+  </div>
+</dialog>
+
+<script>
+(function () {
+  'use strict';
+  // Sizes in inches (typical US sizes). "what" is the part of the thing that counts as one.
+  var UNITS = [
+    { id: 'gummy', e: '🐻', one: 'gummy bear', many: 'gummy bears', in: 0.875, what: 'tall' },
+    { id: 'quarter', e: '🪙', one: 'quarter', many: 'quarters', in: 0.955, what: 'across' },
+    { id: 'golf', e: '⛳', one: 'golf ball', many: 'golf balls', in: 1.68, what: 'across' },
+    { id: 'aa', e: '🔋', one: 'AA battery', many: 'AA batteries', in: 1.97, what: 'long' },
+    { id: 'egg', e: '🥚', one: 'egg', many: 'eggs', in: 2.25, what: 'end to end' },
+    { id: 'puck', e: '🏒', one: 'hockey puck', many: 'hockey pucks', in: 3, what: 'across' },
+    { id: 'card', e: '💳', one: 'credit card', many: 'credit cards', in: 3.37, what: 'long side' },
+    { id: 'can', e: '🥫', one: 'soda can', many: 'soda cans', in: 4.83, what: 'tall' },
+    { id: 'bill', e: '💵', one: 'dollar bill', many: 'dollar bills', in: 6.14, what: 'long side' },
+    { id: 'banana', e: '🍌', one: 'banana', many: 'bananas', in: 7.5, what: 'end to end' },
+    { id: 'ball', e: '🏀', one: 'basketball', many: 'basketballs', in: 9.4, what: 'across' },
+    { id: 'paper', e: '📄', one: 'sheet of paper', many: 'sheets of paper', in: 11, what: 'long side' },
+    { id: 'pin', e: '🎳', one: 'bowling pin', many: 'bowling pins', in: 15, what: 'tall' },
+    { id: 'racket', e: '🎾', one: 'tennis racket', many: 'tennis rackets', in: 27, what: 'long' },
+    { id: 'bed', e: '🛏️', one: 'queen bed', many: 'queen beds', in: 80, what: 'long side' },
+    { id: 'inch', e: 'in', one: 'inch', many: 'inches', in: 1, what: '' },
+    { id: 'foot', e: 'ft', one: 'foot', many: 'feet', in: 12, what: '' },
+    { id: 'cm', e: 'cm', one: 'centimeter', many: 'centimeters', in: 1 / 2.54, what: '' }
+  ];
+  var DIMS = [['length', 'Length', 'long'], ['width', 'Width', 'wide'], ['height', 'Height', 'tall'], ['around', 'Around', 'far around'],
+              ['across', 'Across', 'wide across'], ['diagonal', 'Diagonal', 'long corner to corner']];
+  var COLORS = ['#F2C230', '#2F7A63', '#E07A5F', '#5B8DEF', '#9B6BD3', '#3EB489'];
+  var KEY = 'pebbly_banana', K_UNDO = 'pebbly_banana_undo', K_UI = 'pebbly_banana_ui', K_UNITS = 'pebbly_banana_units', K_MEM = 'pebbly_score_memory';
+  var SPIN_MS = 4200;
+  var $ = function (id) { return document.getElementById(id); };
+  function load(k, d) { try { var v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (e) { return d; } }
+  function store(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+  function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return '&#' + c.charCodeAt(0) + ';'; }); }
+  function tidy(s) { return String(s || '').trim().replace(/\s+/g, ' '); }
+  function buzz(ms) { if (navigator.vibrate) navigator.vibrate(ms || 8); }
+  function rnd(n) { var a = new Uint32Array(1); crypto.getRandomValues(a); return a[0] % n; }
+  function uid() { return PebblySync.newId(); }
+  function clone(x) { return JSON.parse(JSON.stringify(x)); }
+
+  // ================= Numbers =================
+  var FR = ['', '⅛', '¼', '⅜', '½', '⅝', '¾', '⅞'];
+  // Inches as "2 ft 7⅜ in" (to the nearest eighth).
+  function fmtIn(x) {
+    var e = Math.round(x * 8), whole = Math.floor(e / 8), fr = FR[e % 8];
+    if (whole >= 12) { var ft = Math.floor(whole / 12), inch = whole % 12; return ft + ' ft' + (inch || fr ? ' ' + (inch || '') + fr + ' in' : ''); }
+    return (whole || !fr ? whole : '') + fr + ' in';
+  }
+  function fmtCm(x) { var c = x * 2.54; return (c < 10 ? Math.round(c * 10) / 10 : Math.round(c)) + ' cm'; }
+  function fmtN(x, d) { var f = Math.pow(10, d == null ? 1 : d); return String(Math.round(x * f) / f); }
+  function uname(u, n) { return n === 1 ? u.one : u.many; }
+  function isText(u) { return !/\p{Extended_Pictographic}/u.test(u.e); }
+  function usize(u) { return u.in >= 0.25 ? fmtIn(u.in) + ' · ' + fmtCm(u.in) : fmtCm(u.in); }
+
+  // Score one turn. guesses {pid: number}, a = the real answer in the turn's unit.
+  // A bullseye (within 2%, or the same when rounded to one decimal) is first place and gets 10.
+  // Other places by distance: 1st 5, 2nd 3, 3rd 2; ties share a place and the next one takes the next place.
+  function score(guesses, a) {
+    var rows = Object.keys(guesses).map(function (pid) {
+      var g = guesses[pid], off = Math.abs(g - a);
+      var bull = a > 0 && (off <= a * 0.02 + 1e-9 || Math.round(g * 10) === Math.round(a * 10));
+      return { pid: pid, g: g, off: off, bull: bull, key: bull ? 0 : Math.round(off * 1e6) + 1 };
+    });
+    var keys = rows.map(function (r) { return r.key; }).filter(function (k, i, all) { return all.indexOf(k) === i; }).sort(function (x, y) { return x - y; });
+    rows.forEach(function (r) { r.place = keys.indexOf(r.key) + 1; r.pts = r.bull ? 10 : ([0, 5, 3, 2][r.place] || 0); });
+    rows.sort(function (x, y) { return x.place - y.place || x.off - y.off; });
+    return rows;
+  }
+
+  // ================= State =================
+  /* game = { players:[{id,name}], rounds, units:[{id,e,one,many,in,what}], round, pi (picker index), over,
+              cur: { item, dim, dimx, unit (id), rot (wheel angle), spins, open (guessing started), g:{pid: guess}, a (inches), at (as typed) },
+              hist: [{ round, picker, item, dim, dimx, unit:{…}, g, a, at, pts:{pid: n} }] }
+     Guesses are separate keys per player, so phones locking in at once merge cleanly. */
+  var game = load(KEY, null), undo = load(K_UNDO, []);
+  var ui = load(K_UI, { draft: {}, mode: 'in' });
+  var unitSet = load(K_UNITS, { custom: [], off: [] });
+  var mem = load(K_MEM, { players: [], games: [] }); if (!mem.players) mem.players = [];
+  var sync = null, draft = [], rounds = 3;
+  // Per-phone screen state (never shared): who's guessing on this phone, what they've typed.
+  var V = { actor: null, handoff: null, typed: '', locked: null, drive: false, shownRot: null, spinEnd: 0, meas: { ft: '', inch: '', fr: 0, cm: '' }, turnKey: null };
+  function save() { store(KEY, game); store(K_UNDO, undo); if (sync) sync.push(); }
+  function snap() { undo.push(clone(game)); if (undo.length > 30) undo.shift(); }
+  function saveUi() { store(K_UI, ui); }
+
+  function allUnits() { return UNITS.concat(unitSet.custom || []); }
+  function picker() { return game.players[game.pi] || game.players[0]; }
+  function unitOf(id) { return game.units.filter(function (u) { return u.id === id; })[0] || allUnits().filter(function (u) { return u.id === id; })[0] || null; }
+  function shared() { return PebblySync.active(); }
+  function meId() { return shared() ? PebblySync.me() : null; }
+  function mePlayer() { var id = meId(); return game.players.filter(function (p) { return p.id === id; })[0] || null; }
+  function pname(pid) { var p = game.players.filter(function (x) { return x.id === pid; })[0]; return p ? p.name : '?'; }
+  function canDrive() { return V.drive || PebblySync.canAct(picker().id); }
+  function guessed(pid) { return game.cur.g && game.cur.g[pid] != null; }
+  function missing() { return game.players.filter(function (p) { return !guessed(p.id); }); }
+  function totals(withCur) {
+    var t = {}; game.players.forEach(function (p) { t[p.id] = 0; });
+    game.hist.forEach(function (h) { for (var k in h.pts) if (k in t) t[k] += h.pts[k]; });
+    if (withCur && game.cur.a != null) score(game.cur.g, answer()).forEach(function (r) { if (r.pid in t) t[r.pid] += r.pts; });
+    return t;
+  }
+  function answer() { var u = unitOf(game.cur.unit); return u ? game.cur.a / u.in : 0; }
+  function itemPhrase(item) { return /^(the|a|an|my|your|his|her|its|our|their|this|that|these|those)\s/i.test(item) || /^\S+['’]s\s/.test(item) ? item : 'the ' + item; }
+  function question(c, u) {
+    var d = DIMS.filter(function (x) { return x[0] === c.dim; })[0], it = esc(itemPhrase(c.item || 'thing'));
+    var unit = u ? '<span class="u">' + esc(u.many) + '</span>' : '…';
+    if (c.dim === 'other') return 'What’s the ' + esc(c.dimx || 'size') + ' of ' + it + ', in ' + unit + '?';
+    return 'How ' + (d ? d[2] : 'long') + ' is ' + it + ', in ' + unit + '?';
+  }
+
+  // ================= Setup =================
+  function openSetup() {
+    if (game && game.players) draft = game.players.map(function (p) { return { id: p.id, name: p.name }; });
+    if (game && game.rounds) rounds = game.rounds;
+    $('backBtn').hidden = !game || game.over;
+    $('play').hidden = true; $('setup').hidden = false; keepAwake(false); scrollTo(0, 0);
+    renderSetup();
+  }
+  function renderSetup() {
+    if (sync && sync.box) sync.box.redraw();
+    var ul = $('setupPlayers'); ul.innerHTML = '';
+    draft.forEach(function (p, i) {
+      var li = document.createElement('li');
+      li.innerHTML = '<span class="num">' + (i + 1) + '</span>';
+      var inp = document.createElement('input'); inp.type = 'text'; inp.maxLength = 16; inp.value = p.name;
+      inp.setAttribute('aria-label', 'Player ' + (i + 1) + ' name');
+      inp.addEventListener('change', function () { var v = tidy(inp.value); if (v) p.name = v; else inp.value = p.name; if (sync && sync.box) sync.box.redraw(); });
+      li.appendChild(inp);
+      [['↑', -1, 'Move up'], ['↓', 1, 'Move down']].forEach(function (m) {
+        var b = document.createElement('button'); b.type = 'button'; b.className = 'icon-btn'; b.textContent = m[0];
+        b.setAttribute('aria-label', m[2] + ' ' + p.name);
+        var j = i + m[1]; b.disabled = j < 0 || j >= draft.length;
+        b.addEventListener('click', function () { draft.splice(j, 0, draft.splice(i, 1)[0]); renderSetup(); });
+        li.appendChild(b);
+      });
+      var x = document.createElement('button'); x.type = 'button'; x.className = 'icon-btn x'; x.textContent = '✕';
+      x.setAttribute('aria-label', 'Remove ' + p.name);
+      x.addEventListener('click', function () { draft.splice(i, 1); renderSetup(); });
+      li.appendChild(x); ul.appendChild(li);
+    });
+    var taken = draft.map(function (p) { return p.name.toLowerCase(); });
+    var chips = $('playerChips'); chips.innerHTML = '';
+    mem.players.filter(function (n) { return taken.indexOf(n.toLowerCase()) < 0; }).slice(0, 16).forEach(function (n) {
+      var c = document.createElement('span'); c.className = 'chip';
+      c.innerHTML = '<button type="button" class="add"></button><button type="button" class="forget" aria-label="Forget ' + esc(n) + '">×</button>';
+      c.firstChild.textContent = n;
+      c.firstChild.addEventListener('click', function () { draft.push({ id: uid(), name: n }); renderSetup(); });
+      c.lastChild.addEventListener('click', function () { mem.players = mem.players.filter(function (y) { return y !== n; }); store(K_MEM, mem); renderSetup(); });
+      chips.appendChild(c);
+    });
+    $('roundsN').textContent = rounds;
+    $('roundsDown').disabled = rounds <= 1; $('roundsUp').disabled = rounds >= 10;
+    var off = unitSet.off || [];
+    $('unitList').innerHTML = allUnits().map(function (u) {
+      var custom = /^c/.test(u.id) && !UNITS.some(function (b) { return b.id === u.id; });
+      return '<label class="utog"><input type="checkbox" data-u="' + esc(u.id) + '"' + (off.indexOf(u.id) < 0 ? ' checked' : '') + '>' +
+        '<span class="ue' + (isText(u) ? ' t' : '') + '">' + esc(u.e) + '</span><span>' + esc(u.one.charAt(0).toUpperCase() + u.one.slice(1)) +
+        (custom ? '<small>' + esc(fmtIn(u.in)) + '</small>' : '') + '</span>' +
+        (custom ? '<button type="button" class="del" data-del="' + esc(u.id) + '" aria-label="Remove ' + esc(u.one) + '">✕</button>' : '') + '</label>';
+    }).join('');
+    var on = activeUnits().length, ok = draft.length >= 2 && on >= 2;
+    $('startBtn').disabled = !ok;
+    $('startBtn').textContent = draft.length < 2 ? 'Add at least 2 players' : on < 2 ? 'Put at least 2 things on the wheel' : 'Start';
+  }
+  function activeUnits() { var off = unitSet.off || []; return allUnits().filter(function (u) { return off.indexOf(u.id) < 0; }); }
+  $('unitList').addEventListener('change', function (e) {
+    var id = e.target.dataset.u; if (!id) return;
+    var off = (unitSet.off || []).filter(function (x) { return x !== id; });
+    if (!e.target.checked) off.push(id);
+    unitSet.off = off; store(K_UNITS, unitSet); renderSetup();
+  });
+  $('unitList').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-del]'); if (!b) return;
+    e.preventDefault();
+    unitSet.custom = (unitSet.custom || []).filter(function (u) { return u.id !== b.dataset.del; });
+    store(K_UNITS, unitSet); renderSetup();
+  });
+  $('nuAdd').addEventListener('click', function () {
+    var name = tidy($('nuName').value), size = parseFloat($('nuSize').value), e = tidy($('nuEmoji').value) || '⭐';
+    if (!name) { $('nuHint').textContent = 'Give it a name.'; return; }
+    if (!(size > 0)) { $('nuHint').textContent = 'How long is one? Type its size.'; return; }
+    var inches = $('nuUnit').value === 'cm' ? size / 2.54 : size;
+    var many = /s$/i.test(name) ? name : name + 's';
+    (unitSet.custom = unitSet.custom || []).push({ id: 'c' + uid(), e: e, one: name, many: many, in: inches, what: '' });
+    store(K_UNITS, unitSet);
+    $('nuName').value = ''; $('nuSize').value = ''; $('nuEmoji').value = '';
+    $('nuHint').textContent = name + ' added to the wheel.';
+    renderSetup();
+  });
+  $('addPlayerForm').addEventListener('submit', function (e) {
+    e.preventDefault(); var v = tidy($('newPlayer').value); if (!v) return;
+    draft.push({ id: uid(), name: v }); $('newPlayer').value = ''; renderSetup(); $('newPlayer').focus();
+  });
+  $('roundsDown').addEventListener('click', function () { rounds = Math.max(1, rounds - 1); renderSetup(); });
+  $('roundsUp').addEventListener('click', function () { rounds = Math.min(10, rounds + 1); renderSetup(); });
+  $('backBtn').addEventListener('click', showPlay);
+  $('startBtn').addEventListener('click', function () {
+    var pending = tidy($('newPlayer').value);
+    if (pending) { draft.push({ id: uid(), name: pending }); $('newPlayer').value = ''; }
+    if (draft.length < 2 || activeUnits().length < 2) { renderSetup(); return; }
+    if (game && !game.over && game.hist && game.hist.length && !confirm('Start a new game? The current one will be cleared.')) return;
+    draft.slice().reverse().forEach(function (p) {
+      var i = mem.players.findIndex(function (x) { return x.toLowerCase() === p.name.toLowerCase(); });
+      if (i > -1) mem.players.splice(i, 1); mem.players.unshift(p.name);
+    });
+    mem.players.length = Math.min(mem.players.length, 40); store(K_MEM, mem);
+    newGame(draft.map(function (p) { return { id: p.id, name: p.name }; }), rounds, activeUnits());
+    sync.started(sync.shared() ? game.players[sync.box.meIndex()] : null);
+  });
+  function newGame(players, n, units) {
+    game = { players: players, rounds: n, units: clone(units), round: 1, pi: 0, over: false, cur: freshTurn(0), hist: [] };
+    undo = []; resetTurnUi(); save(); showPlay();
+  }
+  function freshTurn(rot) { return { item: '', dim: 'length', dimx: '', unit: null, rot: rot || 0, spins: 0, open: false, g: {}, a: null, at: '' }; }
+  function resetTurnUi() { V.actor = null; V.handoff = null; V.typed = ''; V.locked = null; V.drive = false; V.early = false; V.meas = { ft: '', inch: '', fr: 0, cm: '' }; ui.draft = {}; saveUi(); }
+
+  // ================= Turn actions =================
+  function spin() {
+    var c = game.cur, n = game.units.length; if (c.open || c.spins >= 2 || n < 2) return;
+    var cur = game.units.findIndex(function (u) { return u.id === c.unit; });
+    var i = rnd(c.unit ? n - 1 : n); if (c.unit && i >= cur) i++;
+    var slice = 360 / n, jitter = ((rnd(1000) / 1000) - 0.5) * slice * 0.7;
+    var target = -((i + 0.5) * slice + jitter), from = c.rot || 0;
+    snap();
+    c.rot = from + 360 * 5 + (((target - from) % 360) + 360) % 360;
+    c.unit = game.units[i].id; c.spins++;
+    save(); render();
+  }
+  function startGuessing() {
+    var d = ui.draft, item = tidy(d.item);
+    if (!item || !game.cur.unit) return;
+    snap();
+    game.cur.item = item; game.cur.dim = d.dim || 'length'; game.cur.dimx = d.dim === 'other' ? tidy(d.dimx) : '';
+    game.cur.open = true; V.drive = false; save(); render(); scrollTo(0, 0);
+  }
+  function lockGuess(pid) {
+    var v = parseFloat(V.typed); if (!(v >= 0) || V.typed === '') return;
+    snap();
+    game.cur.g[pid] = Math.round(v * 10) / 10;
+    var mine = pid === meId();
+    V.typed = ''; V.actor = null; V.handoff = null; V.locked = mine ? null : pid;
+    buzz(20); save(); render(); scrollTo(0, 0);
+  }
+  function measuredInches() {
+    var m = V.meas;
+    if (ui.mode === 'cm') { var c = parseFloat(m.cm); return c > 0 ? { in: c / 2.54, at: fmtN(c, 1) + ' cm' } : null; }
+    var ft = parseFloat(m.ft) || 0, inch = parseFloat(m.inch) || 0, x = ft * 12 + inch + (+m.fr || 0) / 8;
+    return x > 0 ? { in: x, at: fmtIn(x) } : null;
+  }
+  function reveal() {
+    var m = measuredInches(); if (!m) return;
+    var left = missing();
+    if (left.length && !confirm(left.map(function (p) { return p.name; }).join(', ') + (left.length === 1 ? ' hasn’t' : ' haven’t') + ' guessed yet and won’t score this turn. Reveal anyway?')) return;
+    snap();
+    game.cur.a = Math.round(m.in * 1000) / 1000; game.cur.at = m.at; V.drive = false;
+    buzz([40, 60, 120]); save(); render(); scrollTo(0, 0);
+  }
+  function remeasure() { snap(); game.cur.a = null; game.cur.at = ''; save(); render(); }
+  function nextTurn() {
+    if (game.cur.a == null) return;
+    snap();
+    var c = game.cur, pts = {}, u = unitOf(c.unit);
+    score(c.g, answer()).forEach(function (r) { pts[r.pid] = r.pts; });
+    game.hist.push({ round: game.round, picker: picker().id, item: c.item, dim: c.dim, dimx: c.dimx, unit: u, g: c.g, a: c.a, at: c.at, pts: pts });
+    game.pi++;
+    if (game.pi >= game.players.length) { game.pi = 0; game.round++; }
+    if (game.round > game.rounds) { game.over = true; game.round = game.rounds; game.pi = game.players.length - 1; }
+    else game.cur = freshTurn(c.rot);
+    resetTurnUi(); save(); render(); scrollTo(0, 0);
+  }
+
+  // ================= Render =================
+  function showPlay() { $('setup').hidden = true; $('play').hidden = false; keepAwake(true); V.shownRot = null; render(); }
+  var lastHtml = { top: null, stage: null };
+  function put(id, html) {
+    if (lastHtml[id] === html && $(id).innerHTML) return;
+    var f = document.activeElement, fid = f && f.id && $(id).contains(f) ? f.id : null, pos = fid && f.selectionStart;
+    $(id).innerHTML = html; lastHtml[id] = html;
+    if (fid && $(fid)) { $(fid).focus(); try { if (pos != null) $(fid).setSelectionRange(pos, pos); } catch (e) {} }
+  }
+  function render() {
+    if (!game || !game.players) return;
+    var c = game.cur, p = picker(), t = totals(c.a != null && !game.over);
+    var key = game.round + ':' + game.pi + ':' + game.hist.length;
+    if (V.turnKey !== null && V.turnKey !== key) { V.actor = null; V.handoff = null; V.typed = ''; V.locked = null; V.drive = false; }
+    V.turnKey = key;
+    $('sub').textContent = game.over ? 'Final scores' : 'Round ' + game.round + ' of ' + game.rounds + ' · ' + p.name + ' picks';
+    $('scores').innerHTML = game.players.map(function (q) {
+      return '<span class="sc' + (!game.over && q.id === p.id ? ' pick' : '') + '">' + (!game.over && q.id === p.id ? '📏 ' : '') + esc(q.name) + ' <b>' + t[q.id] + '</b></span>';
+    }).join('');
+    $('wheelArea').hidden = game.over || c.open;
+    if (!$('wheelArea').hidden) drawWheel();
+    if (game.over) return finalScreen();
+    if (c.a != null) return revealScreen();
+    if (c.open) return guessScreen();
+    pickScreen();
+  }
+
+  // ---------- Wheel
+  var wheelFor = null;
+  function drawWheel() {
+    var sig = game.units.map(function (u) { return u.id; }).join(',');
+    if (wheelFor !== sig) {
+      wheelFor = sig;
+      var n = game.units.length, h = '', r = 96, a = 2 * Math.PI / n;
+      game.units.forEach(function (u, i) {
+        var a0 = i * a - Math.PI / 2, a1 = a0 + a, mid = a0 + a / 2;
+        var x0 = r * Math.cos(a0), y0 = r * Math.sin(a0), x1 = r * Math.cos(a1), y1 = r * Math.sin(a1);
+        var col = COLORS[i % COLORS.length]; if (n % COLORS.length === 1 && i === n - 1) col = COLORS[2];
+        h += '<path d="M0 0L' + x0.toFixed(2) + ' ' + y0.toFixed(2) + 'A' + r + ' ' + r + ' 0 0 1 ' + x1.toFixed(2) + ' ' + y1.toFixed(2) + 'Z" fill="' + col + '" stroke="#fff" stroke-width="1"/>';
+        var tr = 74, tx = tr * Math.cos(mid), ty = tr * Math.sin(mid), deg = mid * 180 / Math.PI + 90, txt = isText(u);
+        h += '<text x="' + tx.toFixed(2) + '" y="' + ty.toFixed(2) + '" transform="rotate(' + deg.toFixed(1) + ' ' + tx.toFixed(2) + ' ' + ty.toFixed(2) + ')" text-anchor="middle" dominant-baseline="central"' +
+          (txt ? ' font-family="Bricolage Grotesque, sans-serif" font-weight="800" font-size="' + (u.e.length > 2 ? 9 : 13) + '" fill="#fff"' : ' font-size="' + (n > 20 ? 12 : 16) + '"') + '>' + esc(u.e) + '</text>';
+      });
+      h += '<circle r="' + r + '" fill="none" style="stroke:var(--ink)" stroke-width="3"/>';
+      $('wheel').innerHTML = h;
+    }
+    var rot = game.cur.rot || 0, w = $('wheelSvg');
+    if (V.shownRot === rot) return;
+    var animate = V.shownRot !== null && rot > V.shownRot && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+    w.style.transition = animate ? 'transform ' + SPIN_MS + 'ms cubic-bezier(.12,.72,.16,1)' : 'none';
+    w.style.transform = 'rotate(' + rot + 'deg)';
+    V.shownRot = rot;
+    if (animate) { V.spinEnd = Date.now() + SPIN_MS; clearTimeout(drawWheel.t); drawWheel.t = setTimeout(function () { buzz([30, 40, 60]); V.popped = false; render(); }, SPIN_MS + 50); }
+  }
+  function spinning() { return Date.now() < V.spinEnd; }
+
+  // ---------- Pick
+  function pickScreen() {
+    var c = game.cur, p = picker(), drive = canDrive(), u = unitOf(c.unit), d = ui.draft;
+    if (!d.dim) d.dim = 'length';
+    var top = '', st = '';
+    if (drive) {
+      top = '<section class="card"><h2>' + (shared() && PebblySync.hasPhone(p.id) && p.id !== meId() ? 'Picking for ' + esc(p.name) : esc(p.name) + ', pick something to measure') + '</h2>' +
+        '<label class="lbl" for="item">What is it?</label><input type="text" id="item" maxlength="40" placeholder="The picture frame" autocomplete="off" value="' + esc(d.item || '') + '">' +
+        '<p class="lbl" style="margin-top:14px">Measure its…</p><div class="dims" id="dims">' +
+        DIMS.concat([['other', 'Something else']]).map(function (x) { return '<button type="button" class="dim" data-dim="' + x[0] + '" aria-pressed="' + (d.dim === x[0]) + '">' + x[1] + '</button>'; }).join('') + '</div>' +
+        (d.dim === 'other' ? '<input type="text" id="dimx" maxlength="30" placeholder="Like: depth, thickness" style="margin-top:8px" autocomplete="off" value="' + esc(d.dimx || '') + '">' : '') +
+        '</section>';
+    } else {
+      top = '<p class="big">📏 ' + esc(p.name) + ' is picking something to measure…</p>';
+    }
+    if (u && !spinning()) {
+      st += '<p class="landed' + (V.popped ? '' : ' pop') + '">' + (isText(u) ? '' : esc(u.e) + ' ') + esc(u.many.charAt(0).toUpperCase() + u.many.slice(1)) + '!</p>';
+      V.popped = true;
+    } else if (spinning()) st += '<p class="landed">Spinning…</p>';
+    if (drive) {
+      if (!u || spinning()) st += '<button class="btn" type="button" data-a="spin"' + (spinning() ? ' disabled' : '') + '>🎡 Spin the wheel</button>';
+      else {
+        var ready = !!tidy(d.item);
+        st += '<div class="stack"><button class="btn" type="button" data-a="go"' + (ready ? '' : ' disabled') + '>' + (ready ? 'Start guessing' : 'Type what you’re measuring first') + '</button>' +
+          (c.spins < 2 ? '<button class="btn ghost" type="button" data-a="spin">Re-spin (1 free)</button>' : '<p class="hint center">No more re-spins this turn.</p>') + '</div>';
+      }
+    } else {
+      st += '<p class="status">' + (u && !spinning() ? 'Waiting for ' + esc(p.name) + ' to start the guessing.' : 'Waiting for ' + esc(p.name) + ' to spin.') + '</p>' +
+        '<p class="center"><button class="link" type="button" data-a="drive">Pick for ' + esc(p.name) + '</button></p>';
+    }
+    put('top', top); put('stage', st);
+  }
+
+  // ---------- Guess
+  function keypad(label, who) {
+    var t = V.typed;
+    var u = unitOf(game.cur.unit);
+    return '<section class="card"><h2>' + label + '</h2><div class="gshow' + (t ? '' : ' empty') + '" aria-live="polite">' + (t ? esc(t) : 'Tap numbers') + '</div>' +
+      '<p class="gunit">' + esc(u.many) + '</p>' +
+      '<div class="keypad" id="keypad" data-who="' + esc(who) + '">' +
+      ['1', '2', '3', '⌫', '4', '5', '6', '½', '7', '8', '9', '.'].map(function (k) {
+        return '<button type="button" class="kk' + (/[⌫½]/.test(k) ? ' fn' : '') + '" data-k="' + k + '"' + (k === '⌫' ? ' aria-label="Delete"' : k === '½' ? ' aria-label="And a half"' : '') + '>' + k + '</button>';
+      }).join('') +
+      '<button type="button" class="kk" data-k="0">0</button><button type="button" class="kk fn" data-k="C" aria-label="Clear">C</button>' +
+      '<button type="button" class="kk go" data-k="lock"' + (t && parseFloat(t) >= 0 ? '' : ' disabled') + '>🔒 Lock in</button></div></section>';
+  }
+  function press(k) {
+    var t = V.typed;
+    if (k === '⌫') t = t.slice(0, -1);
+    else if (k === 'C') t = '';
+    else if (k === '½') t = (t.split('.')[0] || '0') + '.5';
+    else if (k === '.') { if (t.indexOf('.') < 0) t = (t || '0') + '.'; }
+    else if (/^\d$/.test(k)) {
+      var parts = t.split('.');
+      if (parts.length > 1) { if (parts[1].length < 1) t += k; }
+      else if (parts[0].length < 5) t = (t === '0' ? '' : t) + k;
+    }
+    V.typed = t; buzz(5); render();
+  }
+  function guessScreen() {
+    var c = game.cur, u = unitOf(c.unit), p = picker(), me = mePlayer(), top, st = '';
+    top = '<div class="unitpill' + (isText(u) ? ' t' : '') + '">' + esc(u.e) + '</div><p class="q">' + question(c, u) + '</p>';
+    if (V.locked) {
+      st = '<section class="card center"><p class="big">🔒 Locked in!</p><p>' + (me ? 'Hand the phone back to ' + esc(me.name) + '.' : 'Pass the phone on.') + '</p>' +
+        '<button class="btn" type="button" data-a="ok">OK</button></section>';
+      put('top', top); put('stage', st); return;
+    }
+    if (V.handoff) {
+      st = '<section class="card center"><p>Hand the phone to</p><p class="big">' + esc(pname(V.handoff)) + '</p>' +
+        '<div class="stack"><button class="btn" type="button" data-a="iam">I’m ' + esc(pname(V.handoff)) + '</button>' +
+        '<button class="btn plain" type="button" data-a="cancel">Back</button></div></section>';
+      put('top', top); put('stage', st); return;
+    }
+    if (V.actor) { put('top', top); put('stage', keypad(esc(pname(V.actor)) + '’s guess', V.actor)); return; }
+    if (me && !guessed(me.id)) { put('top', top); put('stage', keypad('Your guess', me.id)); return; }
+    // Locked in (or no player on this phone): pass the phone, who's in, measuring.
+    if (me) st += '<p class="status">✅ Your guess: <b>' + fmtN(c.g[me.id]) + ' ' + esc(uname(u, c.g[me.id])) + '</b></p>';
+    var left = missing(), canHand = left.filter(function (q) { return !shared() || !PebblySync.hasPhone(q.id); });
+    if (canHand.length) {
+      st += '<section class="card"><h2>' + (me ? 'Pass your phone' : 'Who’s guessing?') + '</h2><div class="stack">' + canHand.map(function (q) {
+        return '<button class="btn ghost" type="button" data-hand="' + esc(q.id) + '">' + (me ? 'Hand to ' : '') + esc(q.name) + '</button>';
+      }).join('') + '</div></section>';
+    }
+    st += '<section class="card"><h2>Guesses: ' + (game.players.length - left.length) + ' of ' + game.players.length + ' in</h2><ul class="who">' + game.players.map(function (q) {
+      return '<li><span>' + esc(q.name) + (me && q.id === me.id ? ' (you)' : '') + '</span>' + (guessed(q.id) ? '<b class="ok">🔒 Locked</b>' : '<span class="wait">thinking…</span>') + '</li>';
+    }).join('') + '</ul></section>';
+    if (canDrive()) {
+      if (!left.length) st += measureForm();
+      else st += '<p class="center"><button class="link" type="button" data-a="early">Measure now without waiting</button></p>' + (V.early ? measureForm() : '');
+    } else if (!left.length) {
+      st += '<p class="big">📏 ' + esc(p.name) + ' is measuring…</p><p class="center"><button class="link" type="button" data-a="drive">Measure for ' + esc(p.name) + '</button></p>';
+    }
+    put('top', top); put('stage', st);
+  }
+  function measureForm() {
+    var m = V.meas, cm = ui.mode === 'cm';
+    return '<section class="card" id="measureCard"><h2>📏 Measure it</h2>' +
+      '<div class="seg" id="mmode"><button type="button" data-mode="in" aria-pressed="' + !cm + '">Feet and inches</button><button type="button" data-mode="cm" aria-pressed="' + cm + '">Centimeters</button></div>' +
+      (cm ? '<label class="lbl" for="mcm">Centimeters</label><input type="number" id="mcm" inputmode="decimal" min="0" step="any" value="' + esc(m.cm) + '">'
+        : '<div class="measure"><div><label for="mft">Feet</label><input type="number" id="mft" inputmode="numeric" min="0" step="1" value="' + esc(m.ft) + '"></div>' +
+          '<div><label for="min">Inches</label><input type="number" id="min" inputmode="numeric" min="0" step="1" value="' + esc(m.inch) + '"></div>' +
+          '<div><label for="mfr">Fraction</label><select id="mfr">' + FR.map(function (f, i) { return '<option value="' + i + '"' + (+m.fr === i ? ' selected' : '') + '>' + (i ? f : '–') + '</option>'; }).join('') + '</select></div></div>') +
+      '<button class="btn" type="button" data-a="reveal" style="margin-top:12px">🎉 Reveal</button></section>';
+  }
+
+  // ---------- Reveal
+  function revealScreen() {
+    var c = game.cur, u = unitOf(c.unit), a = answer(), rows = score(c.g, a), last = game.round === game.rounds && game.pi === game.players.length - 1;
+    var top = '<div class="unitpill' + (isText(u) ? ' t' : '') + '">' + esc(u.e) + '</div><p class="q">' + question(c, u) + '</p>';
+    var st = '<section class="card"><div class="answer"><div class="n">' + fmtN(a, 2) + ' ' + esc(uname(u, Math.round(a * 100) / 100)) + '</div>' +
+      '<small>Measured ' + esc(c.at) + (u.in !== 1 ? ' · 1 ' + esc(u.one) + (u.what ? ' (' + esc(u.what) + ')' : '') + ' = ' + esc(usize(u)) : '') + '</small></div>' +
+      rankList(rows, u) + '</section>';
+    if (canDrive() || !shared()) st += '<div class="stack"><button class="btn" type="button" data-a="next">' + (last ? '🏆 See final scores' : 'Next turn: ' + esc(nextPicker().name) + ' picks') + '</button>' +
+      '<button class="btn plain" type="button" data-a="remeasure">Fix the measurement</button></div>';
+    else st += '<p class="status">Waiting for ' + esc(picker().name) + ' to go on.</p><p class="center"><button class="link" type="button" data-a="drive">Go on for ' + esc(picker().name) + '</button></p>';
+    put('top', top); put('stage', st);
+  }
+  function nextPicker() { return game.players[(game.pi + 1) % game.players.length]; }
+  function rankList(rows, u) {
+    var medal = ['', '🥇', '🥈', '🥉'], seen = {};
+    var h = '<ul class="rank">' + rows.map(function (r) {
+      return '<li class="' + (r.bull ? 'bull' : '') + '"><span class="pl">' + (r.bull ? '🎯' : medal[r.place] || '') + '</span><span class="nm">' + esc(pname(r.pid)) +
+        '<small>Guessed ' + fmtN(r.g) + (r.bull ? ' · Bullseye!' : ' · off by ' + fmtN(r.off, 2)) + '</small></span><span class="pt">' + (r.pts ? '+' + r.pts : '0') + '</span></li>';
+    }).join('');
+    rows.forEach(function (r) { seen[r.pid] = 1; });
+    game.players.forEach(function (p) { if (!seen[p.id]) h += '<li><span class="pl"></span><span class="nm">' + esc(p.name) + '<small>No guess</small></span><span class="pt">0</span></li>'; });
+    return h + '</ul>';
+  }
+
+  // ---------- Final
+  function finalScreen() {
+    var t = totals(false), order = game.players.slice().sort(function (x, y) { return t[y.id] - t[x.id]; });
+    var best = t[order[0].id], winners = order.filter(function (p) { return t[p.id] === best; });
+    var places = [], prev = null, pl = 0;
+    order.forEach(function (p) { if (t[p.id] !== prev) { pl++; prev = t[p.id]; } places.push(pl); });
+    var top = '<div class="trophy">🏆</div><p class="q">' + (winners.length > 1 ? esc(winners.map(function (p) { return p.name; }).join(' and ')) + ' tie!' : esc(winners[0].name) + ' wins!') + '</p>';
+    var st = '<section class="card final"><ul class="rank">' + order.map(function (p, i) {
+      var bulls = game.hist.filter(function (h) { return h.pts[p.id] === 10; }).length;
+      return '<li><span class="pl">' + (['', '🥇', '🥈', '🥉'][places[i]] || places[i]) + '</span><span class="nm">' + esc(p.name) + (bulls ? '<small>🎯 ' + bulls + (bulls === 1 ? ' bullseye' : ' bullseyes') + '</small>' : '') + '</span><span class="pt">' + t[p.id] + '</span></li>';
+    }).join('') + '</ul></section><div class="stack"><button class="btn" type="button" data-a="again">Play again</button>' +
+      '<button class="btn plain" type="button" data-a="hist">📋 Every turn</button><button class="btn plain" type="button" data-a="setup">New game</button></div>';
+    put('top', top); put('stage', st);
+  }
+
+  // ================= Events =================
+  $('top').addEventListener('input', function (e) {
+    if (e.target.id === 'item') { ui.draft.item = e.target.value; saveUi(); }
+    if (e.target.id === 'dimx') { ui.draft.dimx = e.target.value; saveUi(); }
+    if (e.target.id === 'item' && game.cur.unit && !spinning()) {
+      var b = document.querySelector('[data-a=go]'), ready = !!tidy(e.target.value);
+      if (b) { b.disabled = !ready; b.textContent = ready ? 'Start guessing' : 'Type what you’re measuring first'; }
+    }
+  });
+  $('top').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-dim]'); if (!b) return;
+    ui.draft.dim = b.dataset.dim; saveUi(); render();
+    if (b.dataset.dim === 'other' && $('dimx')) $('dimx').focus();
+  });
+  $('stage').addEventListener('input', function (e) {
+    var id = e.target.id;
+    if (id === 'mcm') V.meas.cm = e.target.value; else if (id === 'mft') V.meas.ft = e.target.value; else if (id === 'min') V.meas.inch = e.target.value;
+  });
+  $('stage').addEventListener('change', function (e) { if (e.target.id === 'mfr') V.meas.fr = +e.target.value; });
+  $('stage').addEventListener('click', function (e) {
+    var k = e.target.closest('[data-k]');
+    if (k) { var who = k.closest('#keypad').dataset.who; if (k.dataset.k === 'lock') lockGuess(who); else press(k.dataset.k); return; }
+    var h = e.target.closest('[data-hand]');
+    if (h) { if (mePlayer()) V.handoff = h.dataset.hand; else V.actor = h.dataset.hand; V.typed = ''; render(); scrollTo(0, 0); return; }
+    var m = e.target.closest('[data-mode]');
+    if (m) { ui.mode = m.dataset.mode; saveUi(); render(); return; }
+    var b = e.target.closest('[data-a]'); if (!b) return;
+    var a = b.dataset.a;
+    if (a === 'spin') spin();
+    else if (a === 'go') startGuessing();
+    else if (a === 'drive') { V.drive = true; render(); }
+    else if (a === 'ok') { V.locked = null; render(); }
+    else if (a === 'iam') { V.actor = V.handoff; V.handoff = null; V.typed = ''; render(); }
+    else if (a === 'cancel') { V.handoff = null; V.actor = null; render(); }
+    else if (a === 'early') { V.early = !V.early; render(); }
+    else if (a === 'reveal') reveal();
+    else if (a === 'remeasure') remeasure();
+    else if (a === 'next') nextTurn();
+    else if (a === 'again') { var ps = game.players.map(function (p) { return { id: p.id, name: p.name }; }); newGame(ps, game.rounds, game.units); }
+    else if (a === 'hist') openHist();
+    else if (a === 'setup') openSetup();
+  });
+  document.addEventListener('keydown', function (e) {
+    if ($('play').hidden || !document.getElementById('keypad') || document.querySelector('dialog[open]') || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (/^[0-9.]$/.test(e.key)) { e.preventDefault(); press(e.key); }
+    else if (e.key === 'Backspace') { e.preventDefault(); press('⌫'); }
+    else if (e.key === 'Enter') { e.preventDefault(); lockGuess($('keypad').dataset.who); }
+  });
+  document.querySelectorAll('dialog').forEach(function (d) {
+    d.addEventListener('click', function (e) { if (e.target === d || e.target.closest('[data-close]')) d.close(); });
+  });
+  function openBook() {
+    $('bookUnits').innerHTML = ((game && game.units) || activeUnits()).map(function (u) {
+      return '<span>' + esc(u.e) + ' ' + esc(u.one.charAt(0).toUpperCase() + u.one.slice(1)) + (u.what ? ' <small class="hint">(' + esc(u.what) + ')</small>' : '') + '</span>';
+    }).join('');
+    $('bookDlg').showModal();
+  }
+  function openHist() {
+    var t = totals(false), order = game.players.slice().sort(function (x, y) { return t[y.id] - t[x.id]; });
+    $('histBody').innerHTML = '<ul class="rank">' + order.map(function (p) { return '<li><span class="nm">' + esc(p.name) + '</span><span class="pt">' + t[p.id] + '</span></li>'; }).join('') + '</ul>' +
+      (game.hist.length ? '<h2 style="margin-top:18px">Past turns</h2><ul class="hist">' + game.hist.slice().reverse().map(function (h) {
+        var u = h.unit, a = h.a / u.in;
+        var got = game.players.filter(function (p) { return h.pts[p.id]; }).sort(function (x, y) { return h.pts[y.id] - h.pts[x.id]; })
+          .map(function (p) { return esc(p.name) + ' +' + h.pts[p.id]; }).join(', ');
+        return '<li><b>' + esc(pname(h.picker)) + ':</b> ' + question(h, u) + '<br><small>' + fmtN(a, 2) + ' ' + esc(uname(u, a)) + ' (' + esc(h.at) + ')' + (got ? ' · ' + got : '') + '</small></li>';
+      }).join('') + '</ul>' : '<p class="hint">No turns finished yet.</p>');
+    $('histDlg').showModal();
+  }
+  $('bookBtn').addEventListener('click', openBook);
+  $('mBook').addEventListener('click', function () { $('menuDlg').close(); openBook(); });
+  $('mHist').addEventListener('click', function () { $('menuDlg').close(); openHist(); });
+  $('mSetup').addEventListener('click', function () { $('menuDlg').close(); openSetup(); });
+  $('mUndo').addEventListener('click', function () {
+    $('menuDlg').close();
+    if (!undo.length) return;
+    game = undo.pop(); resetTurnUi(); V.shownRot = null; save(); render();
+  });
+  $('menuBtn').addEventListener('click', function () { $('mUndo').disabled = !undo.length; $('menuDlg').showModal(); });
+
+  if (game && game.players && game.cur) showPlay(); else { game = null; openSetup(); }
+
+  // Play together (see /play/sync.js).
+  sync = PebblySync.wire('banana', {
+    setupEl: $('psSetup'), joinEl: $('psJoin'), badgeEl: $('psBadge'),
+    names: function () { return draft.map(function (p) { return p.name; }); },
+    getGame: function () { return game; },
+    setGame: function (g) { game = g; store(KEY, game); },
+    clearUndo: function () { undo = []; store(K_UNDO, undo); },
+    render: function () { if (game && !$('play').hidden) render(); },
+    showPlay: showPlay,
+    players: function (g) { return g.players || []; },
+    addPlayer: function (g, id, name) { g.players.push({ id: id, name: name }); },
+    onLeave: function () { render(); }
+  });
+  if (!$('setup').hidden) renderSetup();
+
+  // Exposed for automated checks only.
+  window.__bfs = { score: score, fmtIn: fmtIn, UNITS: UNITS, game: function () { return game; }, question: question };
+})();
+</script>
+<!-- Cloudflare Web Analytics --><script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "6ace61993fc54f859a2dff822d57815f"}'></script><!-- End Cloudflare Web Analytics -->
+</body>
+</html>
