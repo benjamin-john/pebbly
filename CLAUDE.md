@@ -211,6 +211,10 @@ the link (choice kept in `pebbly_play_view`) and who has joined so far, updated 
   nothing at night. Today screen: Feed, Diaper, Sleep big, then a button per other kind (`LOGS`, `openLog`; no More menu).
   Growth charts use `lo.born` (no separate birthday). The app icon's long-press menu has "Little Ones" (`/littleones/?last`: the most recently opened space;
   shortcut icons are `icons/shortcuts/*.png`, one per shortcut).
+  Pregnancy readings (`20261216000000_little_ones_vitals.sql`, kind `vitals`, in `LABOR` so it stays off the baby log): Pregnancy
+  tab card "Blood pressure and heart rates" (`openVitals`): `d.sys`/`d.dia`, `d.hr` (mom), `d.fhr` (baby), `note`, each optional;
+  `bpFlag` warns at 140/90 (high) and 160/110 (very high) for the latest BP within 2 days. In CSV export, Copy for AI (`ASKS.vitals`).
+  Test: `tests/littleones_vitals_test.js`.
   ⋯ → Export everything (`openExport`): JSON (`exportJson`) or a ZIP of CSVs (`exportCsvs`, one per kind + all_entries + daily_totals;
   `zip()` writes a stored ZIP by hand, no library); made from the phone's copy, downloaded or shared as a file. Test: `tests/littleones_more_test.js`.
 - **Notifications** (`notifications`, `notify_types`, `notify_off`; `notify.js`): one table for every app. Rows are

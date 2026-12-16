@@ -589,9 +589,9 @@ function running(kind, maxAge) {
 }
 
 /* ------------------------------------------------------------------ what an entry says */
-var LABOR = ['kicks', 'contraction', 'water'];   // on the pregnancy screens only (and in Copy for AI)
+var LABOR = ['kicks', 'contraction', 'water', 'vitals'];   // on the pregnancy screens only (and in Copy for AI)
 var ICON = { feed: '🤱', bottle: '🍼', pump: '🫙', diaper: '💧', sleep: '😴', med: '💊', temp: '🌡️', growth: '⚖️', first: '⭐', note: '📝',
-  kicks: '👣', contraction: '⏱️', water: '💦', solids: '🥣', tummy: '🤸', bath: '🛁', potty: '🚽' };
+  kicks: '👣', contraction: '⏱️', water: '💦', vitals: '🩺', solids: '🥣', tummy: '🤸', bath: '🛁', potty: '🚽' };
 var TIMED = ['sleep', 'feed', 'pump', 'tummy'];   // entries with a start and an end worth showing
 function amt(v, u) { if (v == null) return ''; var to = unit(); var x = u === to ? v : to === 'oz' ? v / OZ_ML : v * OZ_ML; return round(x, to === 'oz' ? 1 : 0) + ' ' + to; }
 function amtIn(v, u) { if (v == null) return 0; return (u || 'oz') === unit() ? v : unit() === 'oz' ? v / OZ_ML : v * OZ_ML; }
@@ -627,6 +627,15 @@ function foodsTried() {
   });
   return Object.keys(m).map(function (k) { return m[k]; }).sort(function (a, b) { return b.last - a.last; });
 }
+// Pregnancy readings: d.sys/d.dia (blood pressure), d.hr (mom's heart rate), d.fhr (baby's heart rate), each optional.
+function vitalsText(d) {
+  return [d.sys && d.dia ? 'BP ' + d.sys + '/' + d.dia : '', d.hr ? 'Heart rate ' + d.hr : '', d.fhr ? 'Baby ' + d.fhr + ' bpm' : ''].filter(Boolean).join(' · ') || 'Reading';
+}
+// 'severe' at 160/110 or higher, 'high' at 140/90 or higher (the usual pregnancy cut-offs).
+function bpFlag(d) {
+  if (!d || !d.sys || !d.dia) return '';
+  return d.sys >= 160 || d.dia >= 110 ? 'severe' : d.sys >= 140 || d.dia >= 90 ? 'high' : '';
+}
 function strength(n) { return ['', 'mild', 'medium', 'strong'][n] || ''; }
 function describe(x) {
   var d = x.d || {}, len = typeof x.end === 'number' ? x.end - x.at : null;
@@ -649,6 +658,7 @@ function describe(x) {
     case 'kicks': return 'Kick count: ' + (d.n || 0) + (len != null ? ' in ' + dur(len) : ' so far');
     case 'contraction': return 'Contraction' + (len != null ? ' ' + dur(len, true) : ' (timing)') + (d.str ? ', ' + strength(d.str) : '');
     case 'water': return 'Water broke' + (d.note ? ' (' + d.note + ')' : '');
+    case 'vitals': return vitalsText(d) + (d.note ? ' (' + d.note + ')' : '');
     case 'solids': return 'Solids: ' + (foodsOf(x).join(', ') || 'food') + (d.amt || d.like ? ' (' + [AMT[d.amt], LIKE[d.like]].filter(Boolean).join(', ') + ')' : '') +
       (d.react ? ' · possible reaction' + (d.note ? ': ' + d.note : '') : d.note ? ' · ' + d.note : '');
     case 'tummy': return len == null ? 'Tummy time' : 'Tummy time ' + dur(len);
@@ -1127,6 +1137,21 @@ function viewBump() {
       '<span class="i" aria-hidden="true">👣</span><span class="x">' + plural((x.d && x.d.n) || 0, 'kick') + ' in ' + esc(dur(x.end - x.at)) + '</span></button></li>';
   }).join('') + '</ul>';
   h += '<p class="note">Call your doctor or hospital if baby is moving less than usual. Don’t wait for a count.</p></section>';
+  // blood pressure and heart rates
+  var vs = entries('vitals').slice(-7).reverse(), vb = entries('vitals').filter(function (x) { return x.d && x.d.sys; }).pop(),
+    vf = vb && Date.now() - vb.at < 2 * DAY ? bpFlag(vb.d) : '';   // the latest blood pressure, from the last 2 days
+  h += '<section class="card" id="vitals"><div class="cardhead"><h2>🩺 Blood pressure and heart rates</h2></div>';
+  if (vf) h += '<div class="banner urgent" role="alert"><b>' + (vf === 'severe' ? 'That blood pressure is very high.' : 'That blood pressure is high.') + '</b> ' +
+    (vf === 'severe' ? 'Call your doctor or hospital now.' : 'Rest a few minutes and measure again; call your doctor if it’s still 140/90 or higher.') +
+    (lo().hosp ? '<div class="tools"><a class="btn small" href="tel:' + esc(lo().hosp) + '">📞 Call</a></div>' : '') + '</div>';
+  if (!vs.length) h += '<p class="hint" style="margin-bottom:12px">Keep track of your blood pressure and heart rate, and baby’s heartbeat from a home doppler or a checkup.</p>';
+  h += '<button type="button" class="btn ' + (vs.length ? 'ghost' : 'primary') + ' wide" data-act="vitals">Add a reading</button>';
+  if (vs.length) h += '<ul class="tl" style="margin-top:12px">' + vs.map(function (x) {
+    return '<li><button type="button" data-act="entry" data-id="' + esc(x.id) + '"><span class="t">' + esc(dayLabel(x.at) === 'Today' ? fmtTime(x.at) : new Date(x.at).toLocaleDateString([], { month: 'short', day: 'numeric' })) + '</span>' +
+      '<span class="i" aria-hidden="true">' + (bpFlag(x.d) ? '⚠️' : '🩺') + '</span><span class="x">' + esc(describe(x)) + '</span>' +
+      (x.by && S.p.b ? '<span class="w">' + esc(who(x.by)) + '</span>' : '') + '</button></li>';
+  }).join('') + '</ul>' + (entries('vitals').length > 7 ? '<p class="hint" style="margin:8px 4px 0">Older readings are in ⋯ → Export and Copy for AI.</p>' : '');
+  h += '<p class="note">Call your doctor for 140/90 or higher, or a headache, vision changes or sudden swelling. Baby’s heartbeat is usually 110–160 beats a minute.</p></section>';
   h += '<section class="card"><h2>⏱️ Think it’s starting?</h2><p class="hint" style="margin:6px 0 12px">Time contractions with one button. ' + esc(who(other())) + '’s phone hears about it too.</p>' +
     '<button type="button" class="btn ghost wide" data-act="tab" data-v="labor">Time contractions</button></section>' +
     '<section class="card"><h2>🎉 Baby’s here?</h2><p class="hint" style="margin:6px 0 12px">Switches this to the baby log: feeds, diapers, sleep and more.</p>' +
@@ -1733,13 +1758,41 @@ function openWater(x) {
     put(y, x ? 'Saved.' : 'Saved. Call your doctor or hospital.');
   });
 }
+function openVitals(x) {
+  var dd = (x && x.d) || {}, v = function (k) { return dd[k] != null ? dd[k] : ''; };
+  var d = dialog('<form novalidate autocomplete="off">' + head(x ? 'Edit reading' : '🩺 Blood pressure and heart rates') +
+    '<p class="hint" style="margin-bottom:12px">Fill in whatever you measured.</p>' +
+    '<fieldset><legend>Blood pressure</legend><div class="row2"><label class="fld" style="margin:0"><span class="hint">Top number</span><input type="number" inputmode="numeric" name="sys" placeholder="120" value="' + v('sys') + '"></label>' +
+    '<label class="fld" style="margin:0"><span class="hint">Bottom number</span><input type="number" inputmode="numeric" name="dia" placeholder="80" value="' + v('dia') + '"></label></div></fieldset>' +
+    '<div class="row2"><label class="fld"><span>Your heart rate</span><input type="number" inputmode="numeric" name="hr" placeholder="beats/min" value="' + v('hr') + '"></label>' +
+    '<label class="fld"><span>Baby’s heart rate</span><input type="number" inputmode="numeric" name="fhr" placeholder="beats/min" value="' + v('fhr') + '"></label></div>' +
+    '<label class="fld"><span>Note <span class="pl-opt">(optional)</span></span><input type="text" name="note" maxlength="100" value="' + esc(dd.note || '') + '" placeholder="At the checkup, after resting…"></label>' +
+    whenHtml(x ? x.at : 0) + saveBtns(x) + '<p class="err" role="alert"></p></form>');
+  wireSheet(d, x, function (f) {
+    var sys = num(f.sys.value), dia = num(f.dia.value), hr = num(f.hr.value), fhr = num(f.fhr.value), err = $('.err', f), at = readWhen(f);
+    if ((sys == null) !== (dia == null)) { err.textContent = 'Add both blood pressure numbers.'; return false; }
+    if (sys != null && (sys < 60 || sys > 260 || dia < 30 || dia > 180 || dia >= sys)) { err.textContent = 'Check the blood pressure numbers (top number first).'; return false; }
+    if (hr != null && (hr < 30 || hr > 220)) { err.textContent = 'Check your heart rate.'; return false; }
+    if (fhr != null && (fhr < 50 || fhr > 250)) { err.textContent = 'Check baby’s heart rate.'; return false; }
+    if (sys == null && hr == null && fhr == null) { err.textContent = 'Add at least one number.'; return false; }
+    if (!at) { err.textContent = 'Check the time.'; return false; }
+    if (x && Math.floor(at / MIN) === Math.floor(x.at / MIN)) at = x.at;   // same minute: keep its seconds, so the order stays
+    var y = x ? JSON.parse(JSON.stringify(x)) : { id: newId(), k: 'vitals' };
+    y.at = at; y.d = {};
+    if (sys != null) { y.d.sys = Math.round(sys); y.d.dia = Math.round(dia); }
+    if (hr != null) y.d.hr = Math.round(hr); if (fhr != null) y.d.fhr = Math.round(fhr);
+    var n = tidy(f.note.value).slice(0, 100); if (n) y.d.note = n;
+    var fl = bpFlag(y.d);
+    put(y, fl === 'severe' ? 'Saved. That’s very high: call your doctor or hospital now.' : fl ? 'Saved. That’s high: rest and measure again.' : x ? 'Saved.' : describe(y) + '. Saved.');
+  });
+}
 function openEntry(id) {
   var x = E[id]; if (!x) return;
   if (x.k === 'feed' || x.k === 'bottle' || x.k === 'pump') openFeed(x);
   else if (x.k === 'diaper') openDiaper(x); else if (x.k === 'sleep') openSleep(x); else if (x.k === 'med') openMed(x);
   else if (x.k === 'temp') openTemp(x); else if (x.k === 'growth') openGrowth(x); else if (x.k === 'first' || x.k === 'note') openText(x.k, x);
   else if (x.k === 'solids') openSolids(x); else if (x.k === 'tummy') openTummy(x); else if (x.k === 'bath') openBath(x); else if (x.k === 'potty') openPotty(x);
-  else if (x.k === 'contraction') openContraction(x); else if (x.k === 'kicks') openKicks(x); else if (x.k === 'water') openWater(x);
+  else if (x.k === 'contraction') openContraction(x); else if (x.k === 'kicks') openKicks(x); else if (x.k === 'water') openWater(x); else if (x.k === 'vitals') openVitals(x);
 }
 function openBorn() {
   var L = lo();
@@ -1994,12 +2047,14 @@ var ASKS = {
     q: 'Suggest a gentle daily rhythm (feeds, naps, bedtime) that fits what this log shows, for our baby’s age. Keep it flexible and realistic.' },
   doctor: { t: '🩺 Questions for the pediatrician', kinds: ['feed', 'bottle', 'pump', 'diaper', 'sleep', 'med', 'temp', 'growth', 'note', 'solids', 'tummy', 'potty'], days: 7,
     q: 'Summarize this log for a pediatrician visit and list good questions we could ask. Point out anything that might be worth checking.' },
+  vitals: { t: '🩺 How do my blood pressure and heart rates look?', kinds: ['vitals'], days: 14,
+    q: 'Look at my blood pressure and heart rate readings and baby’s heart rate. Summarize the trend, and point out anything my doctor or midwife should know about.' },
   labor: { t: '⏱️ What do the contractions look like?', kinds: ['contraction', 'water', 'kicks'], days: 1,
     q: 'Describe the pattern of these contractions: how far apart, how long, and whether they are getting closer, longer or stronger. Explain how that compares with the 5-1-1 guideline.' },
   other: { t: '🔎 Something else', kinds: ['feed', 'bottle', 'pump', 'diaper', 'sleep', 'med', 'temp', 'growth', 'first', 'note', 'solids', 'tummy', 'bath', 'potty'], days: 3, q: '' }
 };
 var GROUPS = [['feed', 'Feeds', ['feed', 'bottle', 'pump']], ['diaper', 'Diapers', ['diaper']], ['sleep', 'Sleep', ['sleep']], ['health', 'Medicine, temperature, growth', ['med', 'temp', 'growth']],
-  ['notes', 'Notes and firsts', ['note', 'first']], ['more', 'Solids, tummy time, bath, potty', ['solids', 'tummy', 'bath', 'potty']], ['labor', 'Contractions and kicks', ['contraction', 'water', 'kicks']]];
+  ['notes', 'Notes and firsts', ['note', 'first']], ['more', 'Solids, tummy time, bath, potty', ['solids', 'tummy', 'bath', 'potty']], ['labor', 'Contractions and kicks', ['contraction', 'water', 'kicks']], ['vitals', 'Blood pressure and heart rates', ['vitals']]];
 function aiPrompt(ask, kinds, days, extra) {
   var now = Date.now(), from = days >= 999 ? 0 : dayStart(now) - (days - 1) * DAY, b = born(), p = preg(), L = lo();
   var list = entries(kinds, from).filter(function (x) { return !(x.k === 'kicks' && typeof x.end !== 'number' && now - x.at > 2 * HOUR); });
@@ -2160,6 +2215,8 @@ function exportCsvs() {
   add('notes.csv', 'note', ['time', 'note', 'logged_by'], function (x) { return [xTime(x.at), x.d.t || '', xWho(x)]; });
   add('contractions.csv', 'contraction', ['start', 'end', 'seconds', 'strength', 'logged_by'], function (x) { return [xTime(x.at), xTime(x.end), typeof x.end === 'number' ? Math.round((x.end - x.at) / 1000) : '', strength(x.d.str), xWho(x)]; });
   add('kick_counts.csv', 'kicks', ['start', 'end', 'minutes', 'kicks', 'logged_by'], function (x) { return [xTime(x.at), xTime(x.end), xMins(x), x.d.n || 0, xWho(x)]; });
+  add('blood_pressure_heart_rate.csv', 'vitals', ['time', 'systolic', 'diastolic', 'heart_rate', 'baby_heart_rate', 'note', 'logged_by'], function (x) {
+    var d = x.d; return [xTime(x.at), d.sys || '', d.dia || '', d.hr || '', d.fhr || '', d.note || '', xWho(x)]; });
   add('water_broke.csv', 'water', ['time', 'note', 'logged_by'], function (x) { return [xTime(x.at), x.d.note || '', xWho(x)]; });
   return files;
 }
@@ -2318,6 +2375,7 @@ $app.addEventListener('click', function (ev) {
     case 'ct': contractionTap(); break;
     case 'ct-earlier': { var cr = running('contraction', 10 * MIN); if (!cr) break; var c = JSON.parse(JSON.stringify(cr)); c.at -= 15000; put(c); break; }
     case 'water': openWater(); break;
+    case 'vitals': openVitals(); break;
     case 'feed': openFeed(); break;
     case 'feed-side': feedSide(b.getAttribute('data-side')); break;
     case 'feed-done': feedDone(); break;
