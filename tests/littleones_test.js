@@ -68,10 +68,22 @@ const until = async (fn, ms) => { const t = Date.now(); while (Date.now() - t < 
   await a.click('[data-act=ct]');
   await a.waitForTimeout(1200);
   check((await a.textContent('.ctbtn')).includes('Stop'), 'timer running');
-  await a.click('[data-act=ct-earlier]');
+  await a.click('[data-act=ct-ago][data-v="10"]');
+  await a.click('[data-act=ct-ago][data-v="30"]');   // a second pick replaces the first, not adds to it
+  const r1 = (await ents(a)).find(x => x.k === 'contraction');
+  check(r1.d.tap - r1.at === 30000, 'start moved to 30 s before Start: ' + JSON.stringify(r1));
+  check(await a.getAttribute('[data-act=ct-ago][data-v="30"]', 'aria-pressed') === 'true', '30 s chip shown as picked');
+  if (SS) { await a.locator('#labor').screenshot({ path: SS + '/labor-running.png' }); await a.emulateMedia({ colorScheme: 'dark' });
+    await a.locator('#labor').screenshot({ path: SS + '/labor-running-dark.png' }); await a.emulateMedia({ colorScheme: 'light' }); }
   await a.click('[data-act=ct]');
   const c1 = (await ents(a)).filter(x => x.k === 'contraction');
-  check(c1.length === 1 && c1[0].end - c1[0].at >= 15000, 'contraction saved with the earlier start: ' + JSON.stringify(c1));
+  check(c1.length === 1 && c1[0].end - c1[0].at >= 30000, 'contraction saved with the earlier start: ' + JSON.stringify(c1));
+  // before Start: a chip starts the timer that far back, never overlapping the last one
+  await a.click('[data-act=ct-ago][data-v="60"]');
+  const r2 = (await ents(a)).find(x => x.k === 'contraction' && typeof x.end !== 'number');
+  check(r2 && r2.at > c1[0].end && r2.d.tap - r2.at < 60000, 'started "1 min ago" but after the last one ended: ' + JSON.stringify(r2));
+  check((await a.textContent('.ctbtn')).includes('Stop'), 'chip started the timer');
+  await a.evaluate(id => __lo.remove(id), r2.id);   // keep the 5-1-1 check below to its own contractions
   check(await until(() => sql(`select count(*) from notifications where app='little' and type='little.contractions'`) === '1'), 'started-timing notification');
   // the partner's bell gets it, Ben's own doesn't
   const lk = sql(`select key from plan_locks where app='doc' and code='${code}'`);

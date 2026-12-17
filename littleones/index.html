@@ -158,6 +158,11 @@ legend{font-weight:600;font-size:15px;margin-bottom:6px;padding:0}
 .stats div{background:var(--bg);border-radius:12px;padding:10px 4px}
 .stats b{display:block;font:800 22px/1.1 var(--head);font-variant-numeric:tabular-nums}
 .stats span{font-size:13px;color:var(--muted)}
+.ctago{text-align:center;margin-top:2px}
+.ctago>span{display:block;font-size:14px;color:var(--muted);margin-bottom:6px}
+.ctago .chips{justify-content:center}
+.ctago .chip{min-height:44px}
+.ctago .chip[aria-pressed=true]{background:var(--brand);border-color:var(--brand);color:var(--brand-ink)}
 .rule{border-radius:12px;padding:12px 14px;margin-top:12px;font-weight:600;background:var(--bg)}
 .rule.met{background:var(--bad-t);color:var(--bad);border:1px solid var(--bad)}
 
@@ -1168,8 +1173,8 @@ function viewLabor() {
   var prev = done[done.length - 1];
   h += '<section class="card" id="labor"><div class="ctwrap">' +
     '<button type="button" class="ctbtn' + (cr ? ' on' : '') + '" data-act="ct">' + (cr ? 'Stop<small data-clock data-since="' + cr.at + '"></small>' : 'Start<small>contraction</small>') + '</button>' +
-    (cr ? '<button type="button" class="link" data-act="ct-earlier">It started a bit earlier (−15 s)</button>' :
-      prev ? '<p class="hint">Last one started <span data-for="' + prev.at + '"></span> ago</p>' : '<p class="hint">Tap Start when one begins, Stop when it ends.</p>') +
+    (cr ? '' : prev ? '<p class="hint">Last one started <span data-for="' + prev.at + '"></span> ago</p>' : '<p class="hint">Tap Start when one begins, Stop when it ends.</p>') +
+    ctAgoHtml(cr) +
     '</div>' +
     '<div class="stats"><div><b>' + hs.n + '</b><span>in the last hour</span></div>' +
     '<div><b>' + (hs.apart ? round(hs.apart / MIN, 1) + 'm' : '–') + '</b><span>apart (avg)</span></div>' +
@@ -1424,10 +1429,30 @@ function tummyDone() {
   var x = JSON.parse(JSON.stringify(tr)); x.end = Date.now();
   put(x, 'Tummy time: ' + dur(x.end - x.at) + '.');
 }
+// "It started … ago": phones are rarely in hand when a contraction begins. Before Start, a chip starts the timer that far back;
+// while timing, a chip moves the start to that long before Start was tapped (d.tap), so picking another one replaces it.
+var CT_AGO = [10, 20, 30, 45, 60];
+function ctAgoHtml(cr) {
+  var picked = cr ? Math.round(((cr.d && cr.d.tap) || cr.at) - cr.at) / 1000 : -1;
+  return '<div class="ctago"><span>' + (cr ? 'Started before you tapped Start?' : 'Already started? It began…') + '</span>' +
+    '<div class="chips" role="group" aria-label="How long ago it started">' + CT_AGO.map(function (n) {
+      return '<button type="button" class="chip" data-act="ct-ago" data-v="' + n + '"' + (cr ? ' aria-pressed="' + (picked === n) + '"' : '') + '>' +
+        (n < 60 ? n + ' s' : '1 min') + (cr ? ' earlier' : ' ago') + '</button>';
+    }).join('') + '</div></div>';
+}
+function contractionAgo(n) {
+  var cr = running('contraction', 10 * MIN), done = contractions(), prev = done[done.length - 1], now = Date.now();
+  var floor = prev && typeof prev.end === 'number' ? prev.end + 1000 : 0;   // never overlap the one before
+  if (!cr) { startTimer('contraction', Math.max(now - n * 1000, floor), { tap: now }); return; }
+  var x = JSON.parse(JSON.stringify(cr)), tap = (x.d && x.d.tap) || x.at;
+  x.d = x.d || {}; x.d.tap = tap;
+  x.at = Math.min(tap, Math.max(tap - n * 1000, floor));
+  put(x);
+}
 function contractionTap() {
   var cr = running('contraction', 10 * MIN);
   if (cr) { var x = JSON.parse(JSON.stringify(cr)); x.end = Date.now(); put(x); return; }
-  startTimer('contraction');
+  startTimer('contraction', null, { tap: Date.now() });
 }
 
 /* ------------------------------------------------------------------ sheets */
@@ -2373,7 +2398,7 @@ $app.addEventListener('click', function (ev) {
     case 'kick-done': { var k2 = running('kicks', 2 * HOUR); if (!k2) break; var z = JSON.parse(JSON.stringify(k2)); z.end = Date.now(); put(z, plural(z.d.n || 0, 'kick') + ' in ' + dur(z.end - z.at) + '. Saved.'); break; }
     case 'kick-cancel': { var k3 = running('kicks', 2 * HOUR); if (k3) remove(k3.id, 'Count cancelled.'); break; }
     case 'ct': contractionTap(); break;
-    case 'ct-earlier': { var cr = running('contraction', 10 * MIN); if (!cr) break; var c = JSON.parse(JSON.stringify(cr)); c.at -= 15000; put(c); break; }
+    case 'ct-ago': contractionAgo(+b.dataset.v); break;
     case 'water': openWater(); break;
     case 'vitals': openVitals(); break;
     case 'feed': openFeed(); break;
@@ -2406,7 +2431,7 @@ setInterval(function () { if (document.visibilityState === 'visible') sync(); },
 // for tests
 window.__lo = { entries: function () { return JSON.parse(JSON.stringify(E)); }, state: function () { return S && JSON.parse(JSON.stringify(S)); },
   pattern: pattern, totals: totals, aiPrompt: function (k, kinds, days) { return aiPrompt(ASKS[k], kinds || ASKS[k].kinds, days || ASKS[k].days); },
-  doctorText: doctorText, exportJson: exportJson, exportCsvs: exportCsvs, put: put, percentile: percentile, napGuess: napGuess, foodsTried: foodsTried, alarm: function () { return { on: NA.on, ringing: NA.ringing, at: alarmAt() }; }, sync: sync, queue: function () { return queue(); } };
+  doctorText: doctorText, exportJson: exportJson, exportCsvs: exportCsvs, put: put, remove: remove, percentile: percentile, napGuess: napGuess, foodsTried: foodsTried, alarm: function () { return { on: NA.on, ringing: NA.ringing, at: alarmAt() }; }, sync: sync, queue: function () { return queue(); } };
 route();
 })();
 </script>
