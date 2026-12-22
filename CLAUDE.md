@@ -251,6 +251,7 @@ the link (choice kept in `pebbly_play_view`) and who has joined so far, updated 
   (`webpush.js`: WebCrypto only, RFC 8291/8292; checked against the RFC's test vector), and deletes subscriptions the
   push service says are gone. Its VAPID key pair is made on first use and kept in `push_config` (service role only).
   The push carries facts; `sw.js` imports `notify.js` for the wording (`alertView`), so alerts read like the bell.
+  Alerts set only `badge`, no `icon` (Ben doesn't want a second Pebbly logo in them).
   `notify_push_sync` only accepts real push-service addresses. `handler.js` has no Deno-only code, so
   `tests/push_test.js` runs it in Node with stand-ins for Supabase and the push service; its service-worker check
   needs `chromium.launch({ channel: 'chromium' })` (the headless shell always refuses notifications).
