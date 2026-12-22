@@ -243,13 +243,28 @@ const until = async (fn, ms) => { const t = Date.now(); while (Date.now() - t < 
   /* ---- Baby Names is the same space */
   sql(`update plan_docs set state = jsonb_set(jsonb_set(state, '{votes,a}', '{"ada":4,"iris":2}'), '{votes,b}', '{"ada":5,"iris":0}') where code='${code}'`);
   await a.reload(); await a.waitForSelector('.tabs');
+  const noDialog = () => a.waitForFunction(() => !document.querySelector('dialog[open]'));
+  const setName = async n => {
+    await a.click('[data-act=menu]'); await a.click('dialog[open] [data-m=settings]');
+    await a.fill('dialog[open] [name=baby]', n); await a.click('dialog[open] [type=submit]'); await noDialog();
+  };
+  check(!(await a.$('.tabs [data-v=names]')), 'no Names tab once the baby has a name');
+  await setName('');
   await a.click('.tabs [data-v=names]');
   check((await a.textContent('#view')).includes('1 name you both like'), 'names count from Baby Names');
-  await a.click('text=Open Baby Names');
+  await a.click('[data-act=menu]'); await a.waitForSelector('dialog[open] [data-m=settings]');
+  check(!(await a.$('dialog[open] [data-m=names]')), 'not in the menu while it is a tab');
+  await a.click('dialog[open] .dlgbtns [data-close]'); await noDialog();
+  await setName('June');
+  await a.waitForSelector('.tabs [data-v=names]', { state: 'detached' });
+  check(await a.getAttribute('.tabs [data-v=today]', 'aria-selected') === 'true', 'naming the baby on the Names tab goes to Today');
+  check(await until(() => sql(`select state->'lo'->>'baby' from plan_docs where code='${code}'`) === 'June'), 'name saved');
+  await a.click('[data-act=menu]'); await shot(a, 'menu');
+  await a.click('dialog[open] [data-m=names]');
   await a.waitForSelector('text=← Little Ones');
   check(a.url().includes('/babynames/?d=' + code), 'opens Baby Names');
   check(await savedName(a) === 'June', 'Baby Names keeps the baby’s name as the saved name');
-  await a.click('text=← Little Ones'); await a.waitForSelector('.tabs [data-v=names][aria-selected=true]');
+  await a.click('text=← Little Ones'); await a.waitForSelector('.tabs [data-v=today]');
   check(true, 'back to Little Ones');
 
   /* ---- dark mode, narrow */

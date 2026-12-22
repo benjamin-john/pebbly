@@ -209,6 +209,7 @@ the link (choice kept in `pebbly_play_view`) and who has joined so far, updated 
   tables inline (`WHO`, from pygrowup), needs `lo.sex`; corrected age when born 3+ weeks before `lo.due`. Next nap (`napGuess`, no AI):
   age wake window (`WAKE`) blended with baby's own daytime wake windows near that time of day; "bedtime" near the usual bedtime,
   nothing at night. Today screen: Feed, Diaper, Sleep big, then a button per other kind (`LOGS`, `openLog`; no More menu).
+  The Names tab shows only until the baby has a name (`lo.baby`); then Baby Names is in the ⋯ menu (`tabs`, `openMenu`).
   Growth charts use `lo.born` (no separate birthday). The app icon's long-press menu has "Little Ones" (`/littleones/?last`: the most recently opened space;
   shortcut icons are `icons/shortcuts/*.png`, one per shortcut).
   Pregnancy readings (`20261216000000_little_ones_vitals.sql`, kind `vitals`, in `LABOR` so it stays off the baby log): Pregnancy
