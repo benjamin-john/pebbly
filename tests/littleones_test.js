@@ -190,13 +190,41 @@ const until = async (fn, ms) => { const t = Date.now(); while (Date.now() - t < 
   const rm = (await a.evaluate(() => __lo.state())).lo.remind;
   check(rm.on && rm.every === 1.5 && rm.repeat === 15 && rm.night && rm.from === 0 && rm.to === 23 && rm.tz, 'reminder settings saved: ' + JSON.stringify(rm));
   check((await a.textContent('[data-act=remind]')).includes('every 1.5 h'), 'reminder button text');
-  check((await a.textContent('.tile.feed')).includes('next'), 'next feed time on the tile');
+  const next = p => p.evaluate(() => { const n = __lo.nextFeed(); return { at: n.at, usual: n.usual, moved: n.moved, feed: n.feed.id }; });
+  check((await a.textContent('.nextfeed')).includes('Every 1.5 h') && !(await next(a)).moved, 'next feed card');
   await until(() => sql(`select state->'lo'->'remind'->>'every' from plan_docs where code='${code}'`) === '1.5');
   const lastFeed = Number(sql(`select max(at) from lo_entries where kind in ('feed','bottle') and not deleted`));
   const tickAt = ms => sql(`select lo_remind_tick(to_timestamp(${ms} / 1000.0))`);
   check(tickAt(lastFeed + 80 * 60000) === '0', 'not due yet');
   check(tickAt(lastFeed + 91 * 60000) === '1', 'due after 1.5 hours');
   check(tickAt(lastFeed + 95 * 60000) === '0' && tickAt(lastFeed + 107 * 60000) === '1', 'repeats 15 minutes later');
+  /* ---- moving the next feed */
+  const n0 = await next(a);
+  await a.click('[data-act=next-move][data-v="5"]'); await a.click('[data-act=next-move][data-v="5"]'); await a.click('[data-act=next-move][data-v="-5"]');
+  const base5 = Math.max(n0.at, 0) + 5 * 60000;
+  check((await next(a)).at === base5 && (await a.textContent('.nextfeed')).includes('Moved from'), '+5 +5 -5 moves it 5 minutes');
+  await shot(a, 'next-moved');
+  check(await until(async () => (await next(m)).at === base5), 'the other phone sees the new time');
+  await until(() => sql(`select state->'lo'->'next'->>'at' from plan_docs where code='${code}'`) === String(base5));
+  sql(`update plan_docs set state = jsonb_set(state, '{lo,next,at}', to_jsonb(${lastFeed + 150 * 60000}::bigint)) where code='${code}'`);
+  check(tickAt(lastFeed + 125 * 60000) === '0', 'moved later: no more repeats for the old time');
+  check(tickAt(lastFeed + 149 * 60000) === '0' && tickAt(lastFeed + 151 * 60000) === '1', 'reminds again at the new time');
+  check(tickAt(lastFeed + 155 * 60000) === '0' && tickAt(lastFeed + 166 * 60000) === '1', 'repeats from the new time');
+  sql(`update plan_docs set state = jsonb_set(state, '{lo,next,feed}', '"other"') where code='${code}'`);
+  check(tickAt(lastFeed + 80 * 60000) === '0', 'a move made for another feed is ignored');
+  sql(`update plan_docs set state = jsonb_set(state, '{lo,next}', '{"feed":"${n0.feed}","at":"soon"}') where code='${code}'`);
+  check(tickAt(lastFeed + 80 * 60000) === '0', 'a bad time is ignored');
+  sql(`update plan_docs set state = state #- '{lo,next}', version = version + 1 where code='${code}'`);
+  await a.reload(); await a.waitForSelector('.nextfeed');
+  await a.click('[data-act=next-pick]');
+  const pick = new Date(n0.at + 40 * 60000), hm = String(pick.getHours()).padStart(2, '0') + ':' + String(pick.getMinutes()).padStart(2, '0');
+  await a.fill('dialog[open] [name=t]', hm); await a.click('dialog[open] [type=submit]');
+  pick.setSeconds(0, 0);
+  check((await next(a)).at === pick.getTime(), 'set an exact time');
+  check((await a.evaluate(() => __lo.alarm())).at.at === pick.getTime(), 'the night alarm follows it');
+  await a.click('[data-act=next-reset]');
+  check(!(await next(a)).moved && (await next(a)).at === n0.usual, 'back to the usual time');
+  await a.click('[data-act=next-move][data-v="5"]');
   check(feed(mpid, lk)[0].items.some(x => x.type === 'little.feed_due') && feed(apid, lk)[0].items.some(x => x.type === 'little.feed_due'), 'both phones get it');
   const al = await a.evaluate(() => PebblyNotify.alertView({ type: 'little.feed_due', app: 'little', code: 'x', title: 'June', emoji: '🤱', name: 'June', detail: { n: 1, last: Date.now() } }));
   check(al.body.startsWith('🍼 Time to feed June') && al.urgent, 'alert wording: ' + al.body);
@@ -204,13 +232,15 @@ const until = async (fn, ms) => { const t = Date.now(); while (Date.now() - t < 
   check(!feed(apid, lk)[0].items.some(x => x.type === 'little.feed_due'), 'a phone can turn them off for itself');
   await a.click('[data-act=feed]'); await a.click('dialog .seg span:has-text("Bottle")'); await a.click('dialog [data-amt="2"]'); await a.click('dialog [type=submit]');
   check(await until(() => sql(`select count(*) from notifications where type='little.feed_due'`) === '0'), 'a new feed clears waiting reminders');
+  check(!(await next(a)).moved, 'after the next feed it is the usual pace again');
 
   /* ---- night alarm */
   await a.click('[data-act=night]');
   check(await a.isVisible('#night') && (await a.textContent('#night')).includes('Alarm at'), 'night alarm screen');
   const at1 = (await a.evaluate(() => __lo.alarm())).at.at;
-  await a.click('#night [data-na="+15"]');
-  check((await a.evaluate(() => __lo.alarm())).at.at - at1 === 15 * 60000, '+15 min moves the alarm');
+  await a.click('#night [data-na="+5"]'); await a.click('#night [data-na="+5"]'); await a.click('#night [data-na="-5"]');
+  check(Math.abs((await a.evaluate(() => __lo.alarm())).at.at - at1 - 5 * 60000) < 5, '±5 min moves the alarm');
+  await shot(a, 'night');
   // every recent feed moves back, so the latest one is due in 2.5 s
   await a.evaluate(() => Object.values(__lo.entries()).filter(x => (x.k === 'bottle' || x.k === 'feed') && x.at > Date.now() - 3 * 3600000)
     .forEach((x, i) => { x.at = Date.now() - 90 * 60000 + 2500 - i * 60000; if (x.end) x.end = x.at + 60000; __lo.put(x); }));
@@ -220,6 +250,9 @@ const until = async (fn, ms) => { const t = Date.now(); while (Date.now() - t < 
   await a.click('#night [data-na=snooze]');
   const sn = await a.evaluate(() => __lo.alarm());
   check(!sn.ringing && sn.at.at > Date.now() + 4 * 60000, 'snooze 5 minutes');
+  await a.click('#night [data-na="+5"]');
+  check((await a.evaluate(() => __lo.alarm())).at.at > Date.now() + 9 * 60000, '+5 after a snooze adds to the snooze');
+  await a.click('#night [data-na="-5"]');
   await a.evaluate(() => __lo.put({ id: 'nightfeed2', k: 'bottle', at: Date.now() - 90 * 60000 + 1500, d: { amt: 2, unit: 'oz', milk: 'breast' } }));
   check(await until(async () => (await a.evaluate(() => __lo.alarm())).ringing, 8000), 'a new feed sets a new alarm (rings again)');
   await m.evaluate(() => __lo.put({ id: 'nightfeed3', k: 'bottle', at: Date.now(), d: { amt: 3, unit: 'oz', milk: 'breast' } }));
