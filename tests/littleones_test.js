@@ -193,8 +193,6 @@ const until = async (fn, ms) => { const t = Date.now(); while (Date.now() - t < 
   const next = p => p.evaluate(() => { const n = __lo.nextFeed(); return { at: n.at, usual: n.usual, moved: n.moved, feed: n.feed.id }; });
   check((await a.textContent('.nextfeed')).includes('Every 1.5 h') && !(await next(a)).moved, 'next feed card');
   await until(() => sql(`select state->'lo'->'remind'->>'every' from plan_docs where code='${code}'`) === '1.5');
-  // the ticks below run up to 3 hours ahead, which late in the day is outside 0–23: same start and end = all day
-  sql(`update plan_docs set state = jsonb_set(state, '{lo,remind,to}', '0') where code='${code}'`);
   const lastFeed = Number(sql(`select max(at) from lo_entries where kind in ('feed','bottle') and not deleted`));
   const tickAt = ms => sql(`select lo_remind_tick(to_timestamp(${ms} / 1000.0))`);
   check(tickAt(lastFeed + 80 * 60000) === '0', 'not due yet');
@@ -209,6 +207,9 @@ const until = async (fn, ms) => { const t = Date.now(); while (Date.now() - t < 
   check(await until(async () => (await next(m)).at === base5), 'the other phone sees the new time');
   await until(() => sql(`select state->'lo'->'next'->>'at' from plan_docs where code='${code}'`) === String(base5));
   sql(`update plan_docs set state = jsonb_set(state, '{lo,next,at}', to_jsonb(${lastFeed + 150 * 60000}::bigint)) where code='${code}'`);
+  // the next ticks run up to 3 hours ahead, which late in the day is outside 0–23: same start and end = all day
+  // (set here, after the page's last save: a save replaces the whole document)
+  sql(`update plan_docs set state = jsonb_set(state, '{lo,remind,to}', '0') where code='${code}'`);
   check(tickAt(lastFeed + 125 * 60000) === '0', 'moved later: no more repeats for the old time');
   check(tickAt(lastFeed + 149 * 60000) === '0' && tickAt(lastFeed + 151 * 60000) === '1', 'reminds again at the new time');
   check(tickAt(lastFeed + 155 * 60000) === '0' && tickAt(lastFeed + 166 * 60000) === '1', 'repeats from the new time');
