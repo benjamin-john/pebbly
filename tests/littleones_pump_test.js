@@ -73,7 +73,7 @@ const start = async (p, m, x) => { await open(p); await p.fill('dialog [name=tm]
   check(!(await pumps(a))[1].end && !!(await a.$('#pump')), 'keep pumping carries on');
   await a.click('[data-act=pump-done]'); await a.click('dialog [data-close]');
   l = await pumps(a); check(!!l[1].end && l[1].d.l == null, 'logged without an amount');
-  await a.click('[data-act=entry][data-id=' + l[1].id + ']'); await a.click('dialog [type=submit]');
+  await a.click('[data-act=entry][data-id="' + l[1].id + '"]'); await a.click('dialog [type=submit]');
   check((await pumps(a))[1].end === l[1].end, 'saving a very short one keeps its end');
 
   /* the page was closed when it ended: logged with the planned end, no late tone */

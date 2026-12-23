@@ -182,7 +182,7 @@ const until = async (fn, ms) => { const t = Date.now(); while (Date.now() - t < 
 
   /* ---- feed reminders */
   await a.click('[data-act=remind]');
-  await a.waitForSelector('#rmPhone .hint, #rmPhone [data-push]');
+  await a.waitForSelector('[data-phone] .hint, [data-phone] [data-push]');
   await a.selectOption('dialog [name=every]', '1.5'); await a.selectOption('dialog [name=repeat]', '15');
   await a.click('dialog .seg span:has-text("Only at night")'); if (SS) await a.screenshot({ path: SS + '/remind.png' });
   await a.selectOption('dialog [name=from]', '0'); await a.selectOption('dialog [name=to]', '23');
@@ -193,6 +193,8 @@ const until = async (fn, ms) => { const t = Date.now(); while (Date.now() - t < 
   const next = p => p.evaluate(() => { const n = __lo.nextFeed(); return { at: n.at, usual: n.usual, moved: n.moved, feed: n.feed.id }; });
   check((await a.textContent('.nextfeed')).includes('Every 1.5 h') && !(await next(a)).moved, 'next feed card');
   await until(() => sql(`select state->'lo'->'remind'->>'every' from plan_docs where code='${code}'`) === '1.5');
+  // the ticks below run up to 3 hours ahead, which late in the day is outside 0–23: same start and end = all day
+  sql(`update plan_docs set state = jsonb_set(state, '{lo,remind,to}', '0') where code='${code}'`);
   const lastFeed = Number(sql(`select max(at) from lo_entries where kind in ('feed','bottle') and not deleted`));
   const tickAt = ms => sql(`select lo_remind_tick(to_timestamp(${ms} / 1000.0))`);
   check(tickAt(lastFeed + 80 * 60000) === '0', 'not due yet');

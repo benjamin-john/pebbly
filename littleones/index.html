@@ -196,6 +196,15 @@ legend{font-weight:600;font-size:15px;margin-bottom:6px;padding:0}
 .bigbtn:active{transform:scale(.98)}
 .bigbtn.feed{background:var(--feed-t);border-color:transparent} .bigbtn.diaper{background:var(--diaper-t);border-color:transparent}
 .bigbtn.sleep{background:var(--sleep-t);border-color:transparent}
+.meds{list-style:none;margin:0;padding:0}
+.meds li{display:flex;align-items:center;gap:10px;padding:8px 0}
+.meds li+li{border-top:1px solid var(--line)}
+.meds .mi{flex:1;min-width:0;min-height:48px;border:0;background:none;padding:0;text-align:left;color:var(--ink);font:inherit;cursor:pointer;overflow-wrap:anywhere}
+.meds .mi b,.meds .mi small{display:block}
+.meds .mi small{font-size:14px;color:var(--muted)}
+.meds .btn{flex:none}
+.medsdue{border:2px solid var(--bad);background:var(--bad-t)}
+.medsdue .mi small{color:var(--ink)}
 .run{background:var(--brand-t);border-color:var(--brand)}
 .run .clock{font:800 34px/1.1 var(--head);font-variant-numeric:tabular-nums}
 .sides{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 0}
@@ -678,7 +687,7 @@ function describe(x) {
       return 'Pumped ' + amt((d.l || 0) + (d.r || 0), d.unit) + (d.l != null && d.r != null ? ' (L ' + amt(d.l, d.unit) + ' · R ' + amt(d.r, d.unit) + ')' : '') + (len ? ', ' + dur(len) : '');
     case 'diaper': return 'Diaper: ' + (d.wet && d.dirty ? 'wet + dirty' : d.dirty ? 'dirty' : 'wet') + (d.note ? ' (' + d.note + ')' : '');
     case 'sleep': return len == null ? 'Asleep' : 'Slept ' + dur(len);
-    case 'med': return (d.name || 'Medicine') + (d.dose ? ' ' + d.dose : '') + (d.every ? ' (every ' + d.every + ' h)' : '');
+    case 'med': return (d.name || 'Medicine') + (d.dose ? ' ' + d.dose : '') + (d.every ? ' (every ' + d.every + ' h)' : '') + (forName(d) ? ' · ' + forName(d) : '');
     case 'temp': return 'Temperature ' + temp(d.v, d.unit);
     case 'growth': return [d.g ? 'Weight ' + weight(d.g) : '', d.cm ? 'Length ' + length(d.cm) : '', d.head ? 'Head ' + length(d.head) : ''].filter(Boolean).join(' · ') || 'Growth';
     case 'first': return d.t || 'A first';
@@ -1142,7 +1151,7 @@ function tick() {
   pumpPaint();
   $$('[data-for]').forEach(function (el) { el.textContent = short(now - Number(el.getAttribute('data-for'))); });
 }
-setInterval(function () { tick(); nightTick(); pumpTick(); }, 1000);
+setInterval(function () { tick(); nightTick(); pumpTick(); medTick(); }, 1000);
 
 /* ---------- pregnancy tab */
 function viewBump() {
@@ -1264,12 +1273,12 @@ function viewToday() {
       '<p class="hint">Since ' + esc(fmtTime(tr.at)) + '</p><div class="dlgbtns"><button type="button" class="btn primary" data-act="tummy-done">Done</button>' +
       '<button type="button" class="btn" data-act="entry" data-id="' + esc(tr.id) + '">Edit</button></div></section>';
   }
-  h += pumpCard();
+  h += pumpCard() + medsCard(true);
   // meds that can't be given again yet
-  var meds = entries('med', now - DAY).filter(function (x) { return x.d && x.d.every && x.at + x.d.every * HOUR > now; }), seenMed = {};
-  meds.reverse().forEach(function (x) {
-    var k = (x.d.name || '').toLowerCase(); if (seenMed[k]) return; seenMed[k] = 1;
-    h += '<div class="banner">💊 <b>' + esc(x.d.name || 'Medicine') + '</b> given ' + esc(fmtTime(x.at)) + '. Next dose allowed after <b>' + esc(soon(x.at + x.d.every * HOUR)) + '</b>.</div>';
+  var once = entries('med', now - 7 * DAY).filter(function (x) { return x.d && x.d.every && !(x.d.m && meds()[x.d.m]) && x.at + x.d.every * HOUR > now; }), seenMed = {};
+  once.reverse().forEach(function (x) {
+    var k = medKey(x.d.name, x.d); if (seenMed[k]) return; seenMed[k] = 1;
+    h += '<div class="banner">💊 <b>' + esc(x.d.name || 'Medicine') + '</b>' + (x.d.for ? ' (' + esc(forName(x.d)) + ')' : '') + ' given ' + esc(fmtTime(x.at)) + '. Next dose allowed after <b>' + esc(soon(x.at + x.d.every * HOUR)) + '</b>.</div>';
   });
   var lf = last(['feed', 'bottle']), ld = last('diaper'), ls = last('sleep', true), due = nextFeed();
   if (due && now < due.at + 12 * HOUR) {
@@ -1294,7 +1303,7 @@ function viewToday() {
     '<button type="button" class="bigbtn sleep" data-act="' + (sr ? 'wake' : 'sleep') + '"><span class="e" aria-hidden="true">' + (sr ? '🌤️' : '😴') + '</span>' + (sr ? 'Woke up' : 'Sleep') + '</button>' +
     '</div><div class="logbtns">' + LOGS.map(function (l) {
       return '<button type="button" class="logbtn" data-act="log" data-m="' + l[0] + '"><span class="e" aria-hidden="true">' + l[1] + '</span>' + l[2] + '</button>';
-    }).join('') + '</div>' + napLine() +
+    }).join('') + '</div>' + medsCard(false) + napLine() +
     '<div class="dlgbtns" style="margin:-4px 0 14px"><button type="button" class="btn" data-act="remind">⏰ ' + esc(remindText()) + '</button>' +
     '<button type="button" class="btn" data-act="night">🌙 Night alarm</button></div>';
   var t = totals(dayStart(now)), y = totals(dayStart(now) - DAY);
@@ -1719,28 +1728,170 @@ function openLog(m) {
   else if (m === 'pump') openFeed(null, 'pump'); else if (m === 'med') openMed(); else if (m === 'temp') openTemp(); else if (m === 'growth') openGrowth();
   else openText(m);
 }
+/* Repeating medicines: shared settings in lo.meds[id] = {n, dose, every (h), need 1 = required, remind 1, for, fn, start, next}.
+   for: absent = the baby, 'mom' = Mother, 'other' (fn = their name). A dose is a 'med' entry with d.m = id (and the same d.for/d.fn).
+   Due = last dose + every (or start for a required one never taken), never before next (set by Skip). The server works it out the same way
+   for reminders: lo_med_tick. */
+function meds() {
+  var m = lo().meds, o = {};
+  if (m && typeof m === 'object') Object.keys(m).forEach(function (id) { var x = m[id]; if (x && typeof x === 'object' && x.n && x.every > 0) o[id] = x; });
+  return o;
+}
+function forName(d) { return d.for === 'mom' ? 'Mother' : d.for === 'other' ? d.fn || 'Other' : babyName() || 'Baby'; }
+function medKey(name, d) { return tidy(name).toLowerCase() + '|' + (d.for || '') + '|' + (d.for === 'other' ? tidy(d.fn).toLowerCase() : ''); }
+function isBabys(x) { return x.k !== 'med' || !(x.d && x.d.for); }      // for the doctor and AI summaries
+function medLast(id) { return entries('med').filter(function (x) { return x.d && x.d.m === id; }).pop() || null; }
+function medInfo(id) {
+  var m = meds()[id]; if (!m) return null;
+  var l = medLast(id), due = Math.max(l ? l.at + m.every * HOUR : m.need ? m.start || 0 : 0, m.next || 0), now = Date.now();
+  return { id: id, m: m, last: l, due: due, ready: now >= due, over: !!m.need && now >= due };
+}
+function medStatus(i) {
+  var late = Date.now() - i.due;
+  return (i.over ? (late < 15 * MIN ? 'Due now' : 'Overdue by ' + short(late)) + ' (' + whenText(i.due) + ')' : i.m.need ? 'Next ' + soon(i.due) :
+    i.ready ? 'As needed · OK to take now' : 'As needed · OK after ' + soon(i.due)) + (i.last ? ' · last ' + whenText(i.last.at) : '');
+}
+function medList() { return Object.keys(meds()).map(medInfo).sort(function (a, b) { return (b.m.need || 0) - (a.m.need || 0) || a.due - b.due; }); }
+function medsCard(due) {
+  var l = medList().filter(function (i) { return i.over === due; });
+  if (!l.length) return '';
+  return '<section class="card' + (due ? ' medsdue' : '') + '" id="' + (due ? 'medsdue' : 'meds') + '"><div class="cardhead"><h2>💊 ' + (due ? 'Medicine due' : 'Medicines') + '</h2>' +
+    (due ? '' : '<button type="button" class="btn small" data-act="med-add">＋ Add</button>') + '</div><ul class="meds">' + l.map(function (i) {
+      return '<li><button type="button" class="mi" data-act="med-open" data-id="' + esc(i.id) + '"><b>' + esc(i.m.n + (i.m.dose ? ' ' + i.m.dose : '')) + ' · ' + esc(forName(i.m)) + '</b>' +
+        '<small data-medst="' + esc(i.id) + '">' + esc(medStatus(i)) + '</small></button>' +
+        '<button type="button" class="btn small' + (due ? ' primary' : '') + '" data-act="med-take" data-id="' + esc(i.id) + '" aria-label="' + esc(i.m.n) + ' taken">✓ Taken</button></li>';
+    }).join('') + '</ul></section>';
+}
+// Keeps the times fresh, and moves a medicine to the red card the moment it's due.
+var medSig = '';
+function medTick() {
+  if (!S || !me() || !$('#view')) return;
+  var l = medList(), sig = l.map(function (i) { return i.id + i.over; }).join();
+  if (sig !== medSig) { medSig = sig; if (l.length) render({}); return; }
+  l.forEach(function (i) { var el = $('[data-medst="' + i.id + '"]'); if (el) el.textContent = medStatus(i); });
+}
+function setMed(id, val) {
+  if (!D) { toast('Still loading. Try again in a moment.'); return false; }
+  D.change(function (s) {
+    normalize(s); if (!s.lo.meds || typeof s.lo.meds !== 'object') s.lo.meds = {};
+    if (val) s.lo.meds[id] = val; else delete s.lo.meds[id];
+  });
+  render({}); return true;
+}
+function medTake(id, at, dose) {
+  var m = meds()[id]; if (!m) return;
+  var d = { name: m.n, every: m.every, m: id }; if (dose) d.dose = dose; if (m.for) d.for = m.for; if (m.for === 'other' && m.fn) d.fn = m.fn;
+  put({ id: newId(), k: 'med', at: at, d: d }, describe({ k: 'med', d: { name: m.n, dose: dose, for: m.for, fn: m.fn } }) + ': taken.');
+}
+function openTake(id) {
+  var i = medInfo(id); if (!i) return;
+  var m = i.m;
+  var d = dialog('<form novalidate autocomplete="off">' + head('💊 ' + esc(m.n)) +
+    '<p class="hint" style="margin-bottom:12px">For ' + esc(forName(m)) + ' · every ' + m.every + ' h · ' + (m.need ? 'required' : 'as needed') + '</p>' +
+    (i.ready ? '' : '<p class="banner"><b>' + (m.need ? 'Not due yet.' : 'Too soon.') + '</b> ' + (i.last ? 'Last taken ' + esc(whenText(i.last.at)) + '. ' : '') + 'Next dose: ' + esc(soon(i.due)) + '.</p>') +
+    '<label class="fld"><span>Dose <span class="pl-opt">(optional)</span></span><input type="text" name="dose" maxlength="30" value="' + esc(m.dose || '') + '"></label>' + whenHtml(0, 'Taken') +
+    '<div class="dlgbtns"><button type="submit" class="btn primary">✓ Taken</button>' + (m.need ? '<button type="button" class="btn" data-skip>Skip this dose</button>' : '') +
+    '<button type="button" class="btn" data-edit>Edit medicine</button></div><p class="err" role="alert"></p></form>');
+  wireSheet(d, null, function (f) {
+    var at = readWhen(f); if (!at) { $('.err', f).textContent = 'Pick a time.'; return false; }
+    medTake(id, at, tidy(f.dose.value).slice(0, 30));
+  });
+  d.addEventListener('click', function (ev) {
+    if (ev.target.closest('[data-edit]')) { d.close(); openPlan(id); }
+    else if (ev.target.closest('[data-skip]')) {
+      var ev2 = m.every * HOUR, n = JSON.parse(JSON.stringify(m)), old = JSON.parse(JSON.stringify(m));
+      n.next = Math.round(i.due + Math.max(1, Math.floor((Date.now() - i.due) / ev2) + 1) * ev2);
+      d.close(); if (setMed(id, n)) toast('Skipped. Next ' + soon(n.next) + '.', function () { setMed(id, old); });
+    }
+  });
+}
+function whoHtml(dd) {
+  var w = dd.for || 'baby';
+  return '<fieldset><legend>Who’s it for?</legend>' + seg('for', [['baby', esc(babyName() || 'Baby')], ['mom', 'Mother'], ['other', 'Other']], w) +
+    '<input type="text" name="fn" maxlength="30" aria-label="Their name" placeholder="Their name" value="' + esc(dd.fn || '') + '" style="margin-top:8px"' + (w === 'other' ? '' : ' hidden') + '></fieldset>';
+}
+function wireWho(f) { f.addEventListener('change', function (ev) { if (ev.target.name === 'for') f.fn.hidden = radio(f, 'for') !== 'other'; }); }
+function readWho(f, y) {
+  delete y.for; delete y.fn;
+  var w = radio(f, 'for'), n = tidy(f.fn.value).slice(0, 30);
+  if (w === 'mom' || w === 'other') y.for = w;
+  if (w === 'other' && n) y.fn = n;
+  return y;
+}
+// Set up (or change) a repeating medicine.
+function openPlan(id) {
+  var m = (id && meds()[id]) || {}, isNew = !m.n, taken = !isNew && medLast(id);
+  var d = dialog('<form novalidate autocomplete="off">' + head(isNew ? '🔁 Repeating medicine' : 'Edit medicine') +
+    '<label class="fld"><span>What</span><input type="text" name="name" maxlength="40" value="' + esc(m.n || '') + '" placeholder="Ibuprofen, vitamin D…"></label>' +
+    '<div class="row2"><label class="fld"><span>Dose <span class="pl-opt">(optional)</span></span><input type="text" name="dose" maxlength="30" value="' + esc(m.dose || '') + '" placeholder="600 mg"></label>' +
+    '<label class="fld"><span>Every … hours</span><input type="number" inputmode="decimal" min="0.5" max="720" step="any" name="every" value="' + esc(m.every || '') + '"></label></div>' +
+    whoHtml(m) +
+    '<fieldset><legend>How is it taken?</legend>' + seg('need', [['1', 'Required'], ['0', 'As needed']], isNew || m.need ? '1' : '0') + '</fieldset>' +
+    (taken ? '' : '<label class="fld" data-first' + (isNew || m.need ? '' : ' hidden') + '><span>First dose</span><input type="datetime-local" name="start" value="' + toInput(m.start || Date.now()) + '"></label>') +
+    '<label class="chk"><input type="checkbox" name="remind"' + (isNew || m.remind ? ' checked' : '') + '><b>Send reminders</b></label>' +
+    '<div data-rm' + (isNew || m.remind ? '' : ' hidden') + '><p class="hint" data-rmt></p>' +
+      '<div class="card" style="margin:10px 0;background:var(--bg)"><h3 style="font-size:17px;margin-bottom:6px">This phone</h3><div data-phone><p class="hint">Checking…</p></div></div></div>' +
+    '<div class="dlgbtns"><button type="submit" class="btn primary">Save</button>' + (isNew ? '' : '<button type="button" class="btn danger" data-stop>Stop this medicine</button>') + '</div>' +
+    '<p class="note">Follow the label or your doctor for how often. Hours are counted from the last dose. Shared with both of you.</p><p class="err" role="alert"></p></form>');
+  var f = $('form', d), ph = phoneBox(d, 'little.med_due', 'Turns medicine reminders on or off for this phone only.');
+  wireWho(f);
+  function sync2() {
+    var need = radio(f, 'need') === '1', fd = $('[data-first]', f); if (fd) fd.hidden = !need;
+    $('[data-rm]', f).hidden = !f.remind.checked;
+    $('[data-rmt]', f).textContent = need ? 'When a dose is due, then every 30 minutes (3 more times) until it’s marked taken.' : 'Once, when it’s OK to take again.';
+  }
+  sync2(); f.addEventListener('change', sync2);
+  $('form', d).addEventListener('submit', function (ev) {
+    ev.preventDefault();
+    var err = $('.err', f), name = tidy(f.name.value).slice(0, 40), every = num(f.every.value), need = radio(f, 'need') === '1';
+    if (!name) { err.textContent = 'Add the medicine’s name.'; return; }
+    if (!(every >= 0.5 && every <= 720)) { err.textContent = 'Add how many hours between doses (0.5 to 720).'; return; }
+    var st = f.start && need ? fromInput(f.start.value) : m.start || Date.now();
+    if (!st) { err.textContent = 'Pick when the first dose is.'; return; }
+    var y = readWho(f, { n: name, every: every, start: st }), dose = tidy(f.dose.value).slice(0, 30);
+    if (dose) y.dose = dose; if (need) y.need = 1; if (f.remind.checked) y.remind = 1;
+    if (m.next && m.every === every) y.next = m.next;                       // a skipped dose stays skipped
+    if (!setMed(id || newId(), y)) return;
+    if (y.remind) ph.save();
+    d.close(); toast('Saved.');
+  });
+  d.addEventListener('click', function (ev) {
+    if (!ev.target.closest('[data-stop]')) return;
+    var old = JSON.parse(JSON.stringify(m)); d.close();
+    if (setMed(id, null)) toast('Stopped. Doses already logged stay in the log.', function () { setMed(id, old); });
+  });
+}
 function openMed(x) {
   var dd = (x && x.d) || {}, names = {};
-  entries('med').reverse().forEach(function (e) { if (e.d && e.d.name && !names[e.d.name.toLowerCase()]) names[e.d.name.toLowerCase()] = e; });
-  var chips = Object.keys(names).slice(0, 6).map(function (k) { var e = names[k]; return '<button type="button" class="chip" data-med="' + esc(e.id) + '">' + esc(e.d.name) + '</button>'; }).join('');
+  entries('med').reverse().forEach(function (e) { if (e.d && e.d.name && !names[medKey(e.d.name, e.d)]) names[medKey(e.d.name, e.d)] = e; });
+  var chips = Object.keys(names).slice(0, 6).map(function (k) { var e = names[k]; return '<button type="button" class="chip" data-med="' + esc(e.id) + '">' + esc(e.d.name) + (e.d.for ? ' · ' + esc(forName(e.d)) : '') + '</button>'; }).join('');
   var d = dialog('<form novalidate autocomplete="off">' + head(x ? 'Edit medicine' : '💊 Medicine') +
+    (x ? '' : '<button type="button" class="btn ghost wide" data-plan style="margin-bottom:16px">🔁 Set up a repeating medicine</button><p class="lbl">Or log one dose</p>') +
     (chips && !x ? '<div class="chips" style="margin-bottom:12px">' + chips + '</div>' : '') +
     '<label class="fld"><span>What</span><input type="text" name="name" maxlength="40" value="' + esc(dd.name || '') + '" placeholder="Tylenol, vitamin D…"></label>' +
     '<label class="fld"><span>Dose <span class="pl-opt">(optional)</span></span><input type="text" name="dose" maxlength="30" value="' + esc(dd.dose || '') + '" placeholder="2.5 ml"></label>' +
-    '<label class="fld"><span>Can be given every … hours <span class="pl-opt">(optional)</span></span><input type="number" inputmode="decimal" min="0" max="48" name="every" value="' + esc(dd.every || '') + '">' +
+    whoHtml(dd) +
+    '<label class="fld"><span>Can be given every … hours <span class="pl-opt">(optional)</span></span><input type="number" inputmode="decimal" min="0" max="720" step="any" name="every" value="' + esc(dd.every || '') + '">' +
       '<small>From the label or your doctor. The Today screen then shows when the next dose is allowed.</small></label>' +
     whenHtml(x ? x.at : 0) + saveBtns(x) + '<p class="err" role="alert"></p></form>');
+  wireWho($('form', d));
   d.addEventListener('click', function (ev) {
+    if (ev.target.closest('[data-plan]')) { d.close(); openPlan(); return; }
     var b = ev.target.closest('[data-med]'); if (!b) return;
     var e = E[b.getAttribute('data-med')]; if (!e) return; var f = $('form', d);
     f.name.value = e.d.name || ''; f.dose.value = e.d.dose || ''; f.every.value = e.d.every || '';
+    $('input[name=for][value=' + (e.d.for === 'mom' || e.d.for === 'other' ? e.d.for : 'baby') + ']', f).checked = true;
+    f.fn.value = e.d.fn || ''; f.fn.hidden = e.d.for !== 'other';
   });
   wireSheet(d, x, function (f) {
     var name = tidy(f.name.value).slice(0, 40), at = readWhen(f), every = num(f.every.value);
     if (!name) { $('.err', f).textContent = 'Add the medicine’s name.'; return false; }
     if (!at) { $('.err', f).textContent = 'Pick a time.'; return false; }
     var y = x ? JSON.parse(JSON.stringify(x)) : { id: newId(), k: 'med' };
-    y.at = at; y.d = { name: name }; var dose = tidy(f.dose.value).slice(0, 30); if (dose) y.d.dose = dose; if (every > 0) y.d.every = Math.min(48, every);
+    y.at = at; y.d = readWho(f, { name: name }); var dose = tidy(f.dose.value).slice(0, 30); if (dose) y.d.dose = dose; if (every > 0) y.d.every = Math.min(720, every);
+    // the same medicine for the same person as a repeating one counts as a dose of it
+    var key = medKey(name, y.d), all = meds(), hit = x && dd.m && key === medKey(dd.name, dd) ? dd.m : Object.keys(all).filter(function (k) { return medKey(all[k].n, all[k]) === key; })[0];
+    if (hit) y.d.m = hit;
     put(y, x ? 'Saved.' : describe(y) + '.');
   });
 }
@@ -2035,6 +2186,44 @@ function myFeed() {
     return list.filter(function (x) { return x.f.app === 'little' && x.f.code === CODE && x.f.role === 'guest'; })[0] || null;
   }, function () { return null; });
 }
+// "This phone" in the reminder dialogs: whether phone alerts are on here, and whether this phone gets this kind. save() keeps the choice.
+function phoneBox(d, type, note) {
+  var row = null, want = true;
+  function paint() {
+    var box = $('[data-phone]', d); if (!box) return;
+    var P = window.PebblyNotify && PebblyNotify.push;
+    if (!P) { box.innerHTML = '<p class="hint">Phone alerts aren’t available here.</p>'; return; }
+    Promise.all([P.state(), myFeed()]).then(function (x) {
+      var st = x[0]; row = x[1];
+      want = !(row && row.off.indexOf(type) >= 0);
+      if (st === 'on') {
+        box.innerHTML = '<label class="chk"><input type="checkbox" name="here"' + (want ? ' checked' : '') + '>Send reminders to this phone</label>' +
+          '<p class="hint">Phone alerts are on. ' + note + '</p>';
+      } else if (st === 'off') {
+        box.innerHTML = '<p class="hint" style="margin-bottom:10px">Phone alerts are off on this phone, so it won’t get reminders.</p>' +
+          '<button type="button" class="btn ghost wide" data-push>🔔 Turn on phone alerts</button>';
+      } else if (st === 'blocked') {
+        box.innerHTML = '<p class="hint">Notifications are blocked for Pebbly. Allow them in Chrome: ⋮ → Settings → Site settings → Notifications.</p>';
+      } else if (st === 'ios-install') {
+        box.innerHTML = '<p class="hint">On iPhone, add Pebbly to the Home Screen first, then turn on alerts.</p>';
+      } else box.innerHTML = '<p class="hint">This browser can’t get phone alerts.</p>';
+    });
+  }
+  d.addEventListener('click', function (ev) {
+    var b = ev.target.closest('[data-push]'); if (!b) return;
+    b.disabled = true; b.textContent = 'Turning on…';
+    PebblyNotify.push.on().then(paint, function (e) {
+      b.disabled = false; b.textContent = '🔔 Turn on phone alerts';
+      toast(e && e.message === 'blocked' ? 'Notifications are blocked. Allow them in Chrome’s site settings.' : 'Couldn’t turn on alerts. Try again.');
+    });
+  });
+  paint();
+  return { save: function () {
+    var el = $('[name=here]', d); if (!el || !row || el.checked === want) return;
+    var off = row.off.filter(function (t) { return t !== type; }); if (!el.checked) off.push(type);
+    PebblyNotify.setOff([{ f: row.f, off: off }]).catch(function () { toast('Couldn’t save this phone’s choice. Try again.'); });
+  } };
+}
 function openRemind() {
   var r = remind(), hours = [], i;
   for (i = 0; i < 24; i++) hours.push('<option value="' + i + '">' + hourName(i) + '</option>');
@@ -2051,11 +2240,11 @@ function openRemind() {
       '<label class="fld" style="margin:0"><span class="hint">To</span><select name="to">' + hours.join('') + '</select></label></div></fieldset>' +
     '</div>' +
     '<p class="hint">Shared: this changes it for both of you.</p>' +
-    '<div class="card" style="margin:14px 0;background:var(--bg)"><h3 style="font-size:17px;margin-bottom:6px">This phone</h3><div id="rmPhone"><p class="hint">Checking…</p></div></div>' +
+    '<div class="card" style="margin:14px 0;background:var(--bg)"><h3 style="font-size:17px;margin-bottom:6px">This phone</h3><div data-phone><p class="hint">Checking…</p></div></div>' +
     '<div class="dlgbtns"><button type="submit" class="btn primary">Save</button></div>' +
     '<p class="note">Reminders are phone notifications, so they ring like a text, not like an alarm clock. At night, Do Not Disturb can silence them. To let them through on Android: Settings → Notifications → Do Not Disturb → Apps → add Chrome.</p>' +
     '<p class="err" role="alert"></p></form>');
-  var f = $('form', d), feedRow = null, wantHere = true;
+  var f = $('form', d);
   f.from.value = String(r.from != null ? r.from : 21); f.to.value = String(r.to != null ? r.to : 7);
   function showOn() { $('[data-on]', f).hidden = !f.on.checked; }
   showOn();
@@ -2063,35 +2252,7 @@ function openRemind() {
     if (ev.target.name === 'on') showOn();
     if (ev.target.name === 'when') $('[data-night]', f).hidden = radio(f, 'when') !== 'night';
   });
-  function phone() {
-    var box = $('#rmPhone', d); if (!box) return;
-    var P = window.PebblyNotify && PebblyNotify.push;
-    if (!P) { box.innerHTML = '<p class="hint">Phone alerts aren’t available here.</p>'; return; }
-    Promise.all([P.state(), myFeed()]).then(function (x) {
-      var st = x[0]; feedRow = x[1];
-      wantHere = !(feedRow && feedRow.off.indexOf('little.feed_due') >= 0);
-      if (st === 'on') {
-        box.innerHTML = '<label class="chk"><input type="checkbox" name="here"' + (wantHere ? ' checked' : '') + '>Send reminders to this phone</label>' +
-          '<p class="hint">Phone alerts are on. Turn this off on the phone that sleeps through the night shift.</p>';
-      } else if (st === 'off') {
-        box.innerHTML = '<p class="hint" style="margin-bottom:10px">Phone alerts are off on this phone, so it won’t get reminders.</p>' +
-          '<button type="button" class="btn ghost wide" data-push>🔔 Turn on phone alerts</button>';
-      } else if (st === 'blocked') {
-        box.innerHTML = '<p class="hint">Notifications are blocked for Pebbly. Allow them in Chrome: ⋮ → Settings → Site settings → Notifications.</p>';
-      } else if (st === 'ios-install') {
-        box.innerHTML = '<p class="hint">On iPhone, add Pebbly to the Home Screen first, then turn on alerts.</p>';
-      } else box.innerHTML = '<p class="hint">This browser can’t get phone alerts.</p>';
-    });
-  }
-  d.addEventListener('click', function (ev) {
-    if (!ev.target.closest('[data-push]')) return;
-    var b = ev.target.closest('[data-push]'); b.disabled = true; b.textContent = 'Turning on…';
-    PebblyNotify.push.on().then(function () { phone(); }, function (e) {
-      b.disabled = false; b.textContent = '🔔 Turn on phone alerts';
-      toast(e && e.message === 'blocked' ? 'Notifications are blocked. Allow them in Chrome’s site settings.' : 'Couldn’t turn on alerts. Try again.');
-    });
-  });
-  phone();
+  var ph = phoneBox(d, 'little.feed_due', 'Turn this off on the phone that sleeps through the night shift.');
   f.addEventListener('submit', function (ev) {
     ev.preventDefault();
     var tz = ''; try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (e) {}
@@ -2100,11 +2261,7 @@ function openRemind() {
     var nr = { on: f.on.checked, every: Number(f.every.value), lead: Number(f.lead.value), repeat: Number(f.repeat.value), night: night,
       from: Number(f.from.value), to: Number(f.to.value), tz: tz };
     setLo(nr.every !== every() ? { remind: nr, next: null } : { remind: nr });   // a new pace starts from the last feed again
-    var here = f.here ? f.here.checked : null;
-    if (here !== null && feedRow && here !== wantHere) {
-      var off = feedRow.off.filter(function (t) { return t !== 'little.feed_due'; }); if (!here) off.push('little.feed_due');
-      PebblyNotify.setOff([{ f: feedRow.f, off: off }]).catch(function () { toast('Couldn’t save this phone’s choice. Try again.'); });
-    }
+    ph.save();
     d.close();
     toast(nr.on ? 'Saved. ' + remindText() + '.' : 'Feed reminders are off.');
   });
@@ -2243,7 +2400,7 @@ var GROUPS = [['feed', 'Feeds', ['feed', 'bottle', 'pump']], ['diaper', 'Diapers
   ['notes', 'Notes and firsts', ['note', 'first']], ['more', 'Solids, tummy time, bath, potty', ['solids', 'tummy', 'bath', 'potty']], ['labor', 'Contractions and kicks', ['contraction', 'water', 'kicks']], ['vitals', 'Blood pressure and heart rates', ['vitals']]];
 function aiPrompt(ask, kinds, days, extra) {
   var now = Date.now(), from = days >= 999 ? 0 : dayStart(now) - (days - 1) * DAY, b = born(), p = preg(), L = lo();
-  var list = entries(kinds, from).filter(function (x) { return !(x.k === 'kicks' && typeof x.end !== 'number' && now - x.at > 2 * HOUR); });
+  var list = entries(kinds, from).filter(isBabys).filter(function (x) { return !(x.k === 'kicks' && typeof x.end !== 'number' && now - x.at > 2 * HOUR); });
   var tz = ''; try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (e) {}
   var lines = [];
   lines.push('I’m a parent keeping a log of our ' + (b ? 'baby' : 'pregnancy') + ' in an app. Here is the log.');
@@ -2336,7 +2493,7 @@ function doctorText() {
     lines.push(''); lines.push('Solid foods tried (' + foods.length + '): ' + foods.slice().reverse().map(function (f) { return f.name + (f.react ? ' (possible reaction)' : ''); }).join(', '));
   }
   var since = now - 14 * DAY;
-  var meds = entries('med', since); if (meds.length) { lines.push(''); lines.push('Medicine (last 2 weeks):'); meds.forEach(function (x) { lines.push('- ' + fmtDay(x.at) + ' ' + fmtTime(x.at) + ': ' + describe(x)); }); }
+  var given = entries('med', since).filter(isBabys); if (given.length) { lines.push(''); lines.push('Medicine (last 2 weeks):'); given.forEach(function (x) { lines.push('- ' + fmtDay(x.at) + ' ' + fmtTime(x.at) + ': ' + describe(x)); }); }
   var temps = entries('temp', since); if (temps.length) { lines.push(''); lines.push('Temperatures (last 2 weeks):'); temps.forEach(function (x) { lines.push('- ' + fmtDay(x.at) + ' ' + fmtTime(x.at) + ': ' + temp(x.d.v, x.d.unit)); }); }
   var notes = entries('note', since); if (notes.length) { lines.push(''); lines.push('Notes:'); notes.forEach(function (x) { lines.push('- ' + fmtDay(x.at) + ': ' + x.d.t); }); }
   return lines.join('\n');
@@ -2390,7 +2547,7 @@ function exportCsvs() {
   });
   add('bath.csv', 'bath', ['time', 'note', 'logged_by'], function (x) { return [xTime(x.at), x.d.note || '', xWho(x)]; });
   add('potty.csv', 'potty', ['time', 'pee', 'poop', 'accident', 'note', 'logged_by'], function (x) { return [xTime(x.at), yes(x.d.pee), yes(x.d.poo), yes(x.d.acc), x.d.note || '', xWho(x)]; });
-  add('medicine.csv', 'med', ['time', 'medicine', 'dose', 'every_hours', 'logged_by'], function (x) { return [xTime(x.at), x.d.name || '', x.d.dose || '', x.d.every || '', xWho(x)]; });
+  add('medicine.csv', 'med', ['time', 'for', 'medicine', 'dose', 'every_hours', 'logged_by'], function (x) { return [xTime(x.at), forName(x.d), x.d.name || '', x.d.dose || '', x.d.every || '', xWho(x)]; });
   add('temperature.csv', 'temp', ['time', 'temperature_' + tunit(), 'logged_by'], function (x) { var d = x.d, v = d.unit === tunit() ? d.v : tunit() === 'F' ? d.v * 9 / 5 + 32 : (d.v - 32) * 5 / 9; return [xTime(x.at), round(v, 1), xWho(x)]; });
   add('growth.csv', 'growth', ['date', 'weight_kg', 'weight_lb', 'length_cm', 'length_in', 'head_cm', 'head_in', 'weight_percentile', 'length_percentile', 'head_percentile', 'logged_by'], function (x) {
     var d = x.d, p = function (ind, v) { var q = v ? percentile(ind, v, x.at) : null; return q == null ? '' : round(q, 1); };
@@ -2586,6 +2743,9 @@ $app.addEventListener('click', function (ev) {
     case 'growth': openGrowth(); break;
     case 'nap': openNap(); break;
     case 'tummy-done': tummyDone(); break;
+    case 'med-add': openPlan(); break;
+    case 'med-open': openTake(b.getAttribute('data-id')); break;
+    case 'med-take': { var mi = medInfo(b.getAttribute('data-id')); if (mi && mi.ready) medTake(mi.id, Date.now(), mi.m.dose); else if (mi) openTake(mi.id); break; }
     case 'pump-switch': pumpSwitch(); break;
     case 'pump-done': pumpDone(); break;
   }
