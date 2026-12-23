@@ -1,7 +1,7 @@
 // Little Ones: repeating medicines (who for, required / as needed, reminders, overdue card, Taken, Skip).
 // Setup: sh tests/setup_db.sh littleones; serve the repo root: python3 -m http.server 8793
 // Run:   NODE_PATH=$(npm root -g) node tests/littleones_meds_test.js [db] [port] [screenshot dir]
-// Covers: setting one up, the red card, one-tap Taken (with undo) on both phones, too-early warning, as needed, Skip, the
+// Covers: setting one up, the red card, Taken (asks when, with undo) on both phones, too-early warning, as needed, Skip, the
 // person in the log, hand-logged doses counting, baby-only AI and doctor text, lo_med_tick timing, repeats and clearing, stop.
 const { chromium, devices } = require('playwright');
 const { spawnSync } = require('child_process');
@@ -65,6 +65,8 @@ const H = 3600e3, M = 60e3;
   /* ---- Taken */
   await shot(a, 'med-overdue');
   await c.click('#medsdue [data-act=med-take]');
+  check(/When was it taken/.test(await c.textContent('dialog')) && (await doses(c)).length === 0, 'Taken asks when first');
+  await c.waitForTimeout(300); await shot(c, 'med-when'); await c.click('dialog [type=submit]');
   check(!(await c.$('#medsdue')) && /Next /.test(await c.textContent('#meds')), 'Taken clears it');
   check(await until(async () => !(await a.$('#medsdue'))), 'cleared on the other phone too');
   check(/Ibuprofen 600 mg \(every 6 h\) · Mother/.test(await a.textContent('#view .tl')) && /Ben/.test(await a.textContent('#view .tl')), 'log says who it was for and who logged it');

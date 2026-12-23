@@ -1789,8 +1789,8 @@ function openTake(id) {
   var d = dialog('<form novalidate autocomplete="off">' + head('💊 ' + esc(m.n)) +
     '<p class="hint" style="margin-bottom:12px">For ' + esc(forName(m)) + ' · every ' + m.every + ' h · ' + (m.need ? 'required' : 'as needed') + '</p>' +
     (i.ready ? '' : '<p class="banner"><b>' + (m.need ? 'Not due yet.' : 'Too soon.') + '</b> ' + (i.last ? 'Last taken ' + esc(whenText(i.last.at)) + '. ' : '') + 'Next dose: ' + esc(soon(i.due)) + '.</p>') +
-    '<label class="fld"><span>Dose <span class="pl-opt">(optional)</span></span><input type="text" name="dose" maxlength="30" value="' + esc(m.dose || '') + '"></label>' + whenHtml(0, 'Taken') +
-    '<div class="dlgbtns"><button type="submit" class="btn primary">✓ Taken</button>' + (m.need ? '<button type="button" class="btn" data-skip>Skip this dose</button>' : '') +
+    '<label class="fld"><span>Dose <span class="pl-opt">(optional)</span></span><input type="text" name="dose" maxlength="30" value="' + esc(m.dose || '') + '"></label>' + whenHtml(0, 'When was it taken?') +
+    '<div class="dlgbtns"><button type="submit" class="btn primary">Save</button>' + (m.need ? '<button type="button" class="btn" data-skip>Skip this dose</button>' : '') +
     '<button type="button" class="btn" data-edit>Edit medicine</button></div><p class="err" role="alert"></p></form>');
   wireSheet(d, null, function (f) {
     var at = readWhen(f); if (!at) { $('.err', f).textContent = 'Pick a time.'; return false; }
@@ -2744,8 +2744,7 @@ $app.addEventListener('click', function (ev) {
     case 'nap': openNap(); break;
     case 'tummy-done': tummyDone(); break;
     case 'med-add': openPlan(); break;
-    case 'med-open': openTake(b.getAttribute('data-id')); break;
-    case 'med-take': { var mi = medInfo(b.getAttribute('data-id')); if (mi && mi.ready) medTake(mi.id, Date.now(), mi.m.dose); else if (mi) openTake(mi.id); break; }
+    case 'med-open': case 'med-take': openTake(b.getAttribute('data-id')); break;
     case 'pump-switch': pumpSwitch(); break;
     case 'pump-done': pumpDone(); break;
   }
