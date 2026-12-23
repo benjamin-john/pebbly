@@ -673,7 +673,9 @@ function describe(x) {
       return 'Breastfed ' + dur((s.l + s.r) * 1000) + (parts.length ? ' (' + parts.join(' · ') + ')' : '') + (d.last ? ', ended on ' + (d.last === 'L' ? 'left' : 'right') : '');
     }
     case 'bottle': return 'Bottle ' + amt(d.amt, d.unit) + (d.milk === 'formula' ? ' formula' : d.milk === 'breast' ? ' breast milk' : '');
-    case 'pump': return 'Pumped ' + amt((d.l || 0) + (d.r || 0), d.unit) + (d.l != null && d.r != null ? ' (L ' + amt(d.l, d.unit) + ' · R ' + amt(d.r, d.unit) + ')' : '') + (len ? ', ' + dur(len) : '');
+    case 'pump': if (pumpGoing(x)) return 'Pumping now';
+      if (d.l == null && d.r == null) return 'Pumped' + (len ? ' ' + dur(len, len < MIN) : '');
+      return 'Pumped ' + amt((d.l || 0) + (d.r || 0), d.unit) + (d.l != null && d.r != null ? ' (L ' + amt(d.l, d.unit) + ' · R ' + amt(d.r, d.unit) + ')' : '') + (len ? ', ' + dur(len) : '');
     case 'diaper': return 'Diaper: ' + (d.wet && d.dirty ? 'wet + dirty' : d.dirty ? 'dirty' : 'wet') + (d.note ? ' (' + d.note + ')' : '');
     case 'sleep': return len == null ? 'Asleep' : 'Slept ' + dur(len);
     case 'med': return (d.name || 'Medicine') + (d.dose ? ' ' + d.dose : '') + (d.every ? ' (every ' + d.every + ' h)' : '');
@@ -1118,10 +1120,11 @@ function render(info) {
   $('#top').innerHTML = top;
   var v = $('#view');
   v.innerHTML = t === 'bump' ? viewBump() : t === 'labor' ? viewLabor() : t === 'today' ? viewToday() : t === 'history' ? viewHistory() : t === 'charts' ? viewCharts() : viewNames();
-  if (window.keepAwake) keepAwake(NA.on || t === 'labor' || !!running('kicks', 2 * HOUR));
+  awake();
   tick();
   showStatus();
 }
+function awake() { if (window.keepAwake) keepAwake(NA.on || tab() === 'labor' || !!running('kicks', 2 * HOUR) || pumpMine(pumpRun())); }
 // Live clocks: data-since (ms) counts up, plus data-base seconds; data-ago shows "2h 10m ago".
 function tick() {
   var now = Date.now();
@@ -1136,9 +1139,10 @@ function tick() {
     $('[data-nl]', el).textContent = over ? '🍼 Time to feed' : '🍼 Next feed';
     $('[data-nin]', el).textContent = now < at ? 'in ' + short(at - now + MIN - 1) : now - at < MIN ? 'now' : short(now - at) + ' ago';
   });
+  pumpPaint();
   $$('[data-for]').forEach(function (el) { el.textContent = short(now - Number(el.getAttribute('data-for'))); });
 }
-setInterval(function () { tick(); nightTick(); }, 1000);
+setInterval(function () { tick(); nightTick(); pumpTick(); }, 1000);
 
 /* ---------- pregnancy tab */
 function viewBump() {
@@ -1260,6 +1264,7 @@ function viewToday() {
       '<p class="hint">Since ' + esc(fmtTime(tr.at)) + '</p><div class="dlgbtns"><button type="button" class="btn primary" data-act="tummy-done">Done</button>' +
       '<button type="button" class="btn" data-act="entry" data-id="' + esc(tr.id) + '">Edit</button></div></section>';
   }
+  h += pumpCard();
   // meds that can't be given again yet
   var meds = entries('med', now - DAY).filter(function (x) { return x.d && x.d.every && x.at + x.d.every * HOUR > now; }), seenMed = {};
   meds.reverse().forEach(function (x) {
@@ -1466,6 +1471,78 @@ function tummyDone() {
   var x = JSON.parse(JSON.stringify(tr)); x.end = Date.now();
   put(x, 'Tummy time: ' + dur(x.end - x.at) + '.');
 }
+// Pump timer: an entry with no end and d.mas / d.exp (seconds of massage, then expression), so both phones show it and it's
+// logged even if this page closes. Only the phone that started it (pumpT {id, sw} in pebbly_little_ui) makes the tones:
+// a short one when it's time to switch, a long one at the end. Any phone logs it if the starting one hasn't by 5 minutes after.
+var pumpPhase = '';
+function pumpGoing(x) { return x.k === 'pump' && typeof x.end !== 'number' && !!x.d && x.d.exp > 0; }
+function pumpRun() { return entries('pump').filter(pumpGoing).pop() || null; }
+function pumpMine(x) { var t = ui().pumpT; return !!x && !!t && t.id === x.id; }
+function pumpTimes(x) { var sw = x.at + (x.d.mas || 0) * 1000, end = sw + x.d.exp * 1000, m = Date.now() < sw; return { sw: sw, end: end, massage: m, left: Math.max(0, (m ? sw : end) - Date.now()) }; }
+function pumpStart(mas, exp) {
+  audio();                                       // this tap lets the page make sound later
+  var x = { id: newId(), k: 'pump', at: Date.now(), d: { mas: Math.round(mas * 60), exp: Math.round(exp * 60) } };
+  setUi('pumpM', mas); setUi('pumpX', exp); setUi('pumpT', { id: x.id, sw: !x.d.mas });
+  put(x); window.scrollTo(0, 0);
+}
+function pumpSwitch() {
+  var pr = pumpRun(); if (!pr || !pumpTimes(pr).massage) return;
+  var x = JSON.parse(JSON.stringify(pr)); x.d.mas = Math.floor((Date.now() - x.at) / 1000);
+  if (pumpMine(pr)) setUi('pumpT', { id: x.id, sw: true });
+  put(x);
+}
+function pumpDone() {
+  var pr = pumpRun(); if (!pr) return;
+  var x = JSON.parse(JSON.stringify(pr)); x.end = Math.min(Date.now(), pumpTimes(pr).end);
+  put(x); openFeed(E[x.id], null, pr);
+}
+function pumpTone(long) {
+  var c = audio();
+  if (navigator.vibrate) try { navigator.vibrate(long ? [900, 300, 900, 300, 900] : [250, 150, 250]); } catch (e) {}
+  if (!c) return;
+  (long ? [[660, 0, 1], [880, 1.1, 1], [1047, 2.2, 1.6]] : [[660, 0, 0.18], [880, 0.24, 0.26]]).forEach(function (n) {
+    var o = c.createOscillator(), g = c.createGain(), t = c.currentTime + 0.02 + n[1], v = long ? 0.6 : 0.3;
+    o.type = 'triangle'; o.frequency.value = n[0];
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + 0.03); g.gain.setValueAtTime(v, t + n[2] - 0.08); g.gain.linearRampToValueAtTime(0, t + n[2]);
+    o.connect(g); g.connect(c.destination); o.start(t); o.stop(t + n[2] + 0.02);
+  });
+}
+function pumpTick() {
+  var pr = S && me() && pumpRun(); if (!pr) { pumpPhase = ''; return; }
+  var t = pumpTimes(pr), mine = pumpMine(pr), now = Date.now();
+  if (now >= t.end && (mine || now > t.end + 5 * MIN)) {
+    var x = JSON.parse(JSON.stringify(pr)); x.end = t.end; pumpPhase = '';
+    if (mine && now < t.end + MIN) pumpTone(true);
+    put(x);
+    if (mine && !openDlgs.length && !NA.on) openFeed(E[x.id], null, true); else toast('Pump session logged: ' + dur(x.end - x.at, x.end - x.at < MIN) + '.');
+    return;
+  }
+  if (mine && !t.massage && !ui().pumpT.sw) {
+    setUi('pumpT', { id: pr.id, sw: true });
+    if (now < t.sw + MIN) { pumpTone(false); toast('Switch to expression.'); }
+  }
+  var ph = pr.id + (t.massage ? 'm' : 'x');
+  if (ph !== pumpPhase) { pumpPhase = ph; render({}); }
+}
+function pumpCard() {
+  var pr = pumpRun(); if (!pr) return '';
+  var t = pumpTimes(pr), mine = pumpMine(pr);
+  return '<section class="card run" id="pump"><div class="cardhead"><h2>🫙 ' + (t.massage ? 'Massage' : 'Expression') + '</h2><span class="clock" data-pumpleft role="timer"></span></div>' +
+    '<div class="prog" aria-hidden="true"><i data-pumpbar></i></div>' +
+    '<p class="hint">' + (t.massage ? 'Then expression for ' + dur(pr.d.exp * 1000, pr.d.exp < 60) + '. ' : '') + 'Done at ' + esc(fmtTime(t.end)) + '.' +
+    (mine ? ' Keep this screen open with the media volume up.' : ' The tones play on the phone that started it.') + '</p>' +
+    (mine ? '<div class="banner" data-pumpmute hidden style="margin:10px 0 0">Tap anywhere to turn the sound on.</div>' : '') +
+    '<div class="dlgbtns">' + (t.massage ? '<button type="button" class="btn" data-act="pump-switch">Switch now</button>' : '') +
+    '<button type="button" class="btn primary" data-act="pump-done">Done</button></div></section>';
+}
+function pumpPaint() {
+  var el = $('[data-pumpleft]'), pr = el && pumpRun(); if (!pr) return;
+  var t = pumpTimes(pr), len = (t.massage ? pr.d.mas : pr.d.exp) * 1000, mute = $('[data-pumpmute]');
+  el.textContent = clock(Math.ceil(t.left / 1000));
+  $('[data-pumpbar]').style.width = Math.min(100, 100 - t.left / len * 100) + '%';
+  if (mute) mute.hidden = !!NA.ctx && NA.ctx.state === 'running';
+}
+document.addEventListener('click', function () { if (S && pumpMine(pumpRun())) audio(); });
 // "It started … ago": phones are rarely in hand when a contraction begins. Before Start, a chip starts the timer that far back;
 // while timing, a chip moves the start to that long before Start was tapped (d.tap), so picking another one replaces it.
 var CT_AGO = [10, 20, 30, 45, 60];
@@ -1504,14 +1581,16 @@ function wireSheet(d, x, onSave) {
   if (del) del.addEventListener('click', function () { d.close(); remove(x.id); });
   return f;
 }
-function openFeed(x, type) {
+// just: a pump timer that just ended (true, or the entry as it was before Done was tapped, so it can carry on).
+function openFeed(x, type, just) {
   type = x ? (x.k === 'bottle' ? 'bottle' : x.k === 'pump' ? 'pump' : 'breast') : type || ui().feedType || 'breast';
   var dd = (x && x.d) || {}, u = unit(), fr = running('feed', 4 * HOUR);
   var lastBottle = last('bottle'), lastMilk = lastBottle && lastBottle.d.milk || 'breast';
   var lastSide = (function () { var l = entries('feed').filter(function (e) { return typeof e.end === 'number' && e.d && e.d.last; }); l = l[l.length - 1]; return l ? l.d.last : ''; })();
   var chipsAmt = (u === 'oz' ? [1, 2, 3, 4, 5, 6] : [30, 60, 90, 120, 150, 180]).map(function (n) { return '<button type="button" class="chip" data-amt="' + n + '">' + n + ' ' + u + '</button>'; }).join('');
   var s = x && x.k === 'feed' ? feedSecs(x) : { l: 0, r: 0 };
-  var html = '<form novalidate autocomplete="off">' + head(x ? 'Edit feed' : '🍼 Feed') +
+  var html = '<form novalidate autocomplete="off">' + head(just ? '🫙 Pump logged' : x ? x.k === 'pump' ? 'Edit pump' : 'Edit feed' : '🍼 Feed') +
+    (just ? '<p class="hint" style="margin-bottom:12px">' + esc(describe(x)) + ' is in the log. Add how much you got, or close this and do it later.</p>' : '') +
     (x ? '' : '<fieldset>' + seg('type', [['breast', 'Breast'], ['bottle', 'Bottle'], ['pump', 'Pump']], type) + '</fieldset>') +
     '<div data-t="breast"' + (type === 'breast' ? '' : ' hidden') + '>' +
       (x ? '' : (fr ? '<p class="banner">A feed timer is already running. Use it on the Today screen.</p>' :
@@ -1530,12 +1609,18 @@ function openFeed(x, type) {
       '<fieldset><legend>Milk</legend>' + seg('milk', [['breast', 'Breast milk'], ['formula', 'Formula']], x && x.k === 'bottle' ? dd.milk || 'breast' : lastMilk) + '</fieldset>' +
     '</div>' +
     '<div data-t="pump"' + (type === 'pump' ? '' : ' hidden') + '>' +
+      (x ? '' : pumpRun() ? '<p class="banner">A pump timer is already running. Use it on the Today screen.</p>' :
+        '<p class="lbl">Start a timer</p><div class="row2"><label class="fld"><span>Massage (min)</span><input type="number" inputmode="decimal" min="0" max="60" step="any" name="tm" value="' + (ui().pumpM != null ? ui().pumpM : 2) + '"></label>' +
+        '<label class="fld"><span>Expression (min)</span><input type="number" inputmode="decimal" min="0" max="120" step="any" name="tx" value="' + (ui().pumpX || 15) + '"></label></div>' +
+        '<button type="button" class="btn primary wide" data-pumpstart>Start pumping</button>' +
+        '<p class="hint" style="margin:8px 0 18px">A short tone means switch to expression, a long one means done. Then it’s logged for you.</p>') +
+      (x ? '' : '<p class="lbl">Or add one that’s already over</p>') +
       '<div class="row2"><label class="fld"><span>Left (' + u + ')</span><input type="number" inputmode="decimal" min="0" step="any" name="pl" value="' + (x && x.k === 'pump' && dd.l != null ? round(amtIn(dd.l, dd.unit), 1) : '') + '"></label>' +
       '<label class="fld"><span>Right (' + u + ')</span><input type="number" inputmode="decimal" min="0" step="any" name="pr" value="' + (x && x.k === 'pump' && dd.r != null ? round(amtIn(dd.r, dd.unit), 1) : '') + '"></label></div>' +
-      '<label class="fld"><span>Minutes <span class="pl-opt">(optional)</span></span><input type="number" inputmode="decimal" min="0" name="pm" value="' + (x && x.k === 'pump' && typeof x.end === 'number' ? Math.round((x.end - x.at) / MIN) : '') + '"></label>' +
+      '<label class="fld"><span>Minutes <span class="pl-opt">(' + (x && pumpGoing(x) ? 'still going' : 'optional') + ')</span></span><input type="number" inputmode="decimal" min="0" name="pm" value="' + (x && x.k === 'pump' && typeof x.end === 'number' ? Math.round((x.end - x.at) / MIN) : '') + '"></label>' +
     '</div>' +
     (x ? whenHtml(x.at, 'Started') : '<div data-t="bottle pump"' + (type === 'breast' ? ' hidden' : '') + '>' + whenHtml(0) + '</div>') +
-    saveBtns(x) + '<p class="err" role="alert"></p></form>';
+    saveBtns(x) + (just && just.id && pumpTimes(just).left ? '<button type="button" class="btn wide" data-pumpback style="margin-top:8px">Not done, keep pumping</button>' : '') + '<p class="err" role="alert"></p></form>';
   var d = dialog(html), f;
   f = wireSheet(d, x, function (f) {
     var t = x ? type : radio(f, 'type'), err = $('.err', f), y = x ? JSON.parse(JSON.stringify(x)) : { id: newId() };
@@ -1552,9 +1637,12 @@ function openFeed(x, type) {
       y.k = 'bottle'; y.d = { amt: a, unit: u, milk: radio(f, 'milk') }; delete y.end;
     } else {
       var pl = num(f.pl.value), pr = num(f.pr.value), pm = num(f.pm.value);
-      if (pl == null && pr == null) { err.textContent = 'Add how much from at least one side.'; return false; }
-      y.k = 'pump'; y.d = { unit: u }; if (pl != null) y.d.l = pl; if (pr != null) y.d.r = pr;
-      if (pm) y.end = at + Math.round(pm * MIN); else delete y.end;
+      var going = !!x && pumpGoing(x), had = x && typeof x.end === 'number' ? x.end - x.at : null;
+      if (x && toInput(at) === toInput(x.at)) y.at = at = x.at;                     // the time box has no seconds
+      if (pl == null && pr == null && !pm && !going && had == null) { err.textContent = 'Add how much from at least one side.'; return false; }
+      y.k = 'pump'; y.d = { unit: u }; if (going && !pm) { y.d.mas = x.d.mas; y.d.exp = x.d.exp; } if (pl != null) y.d.l = pl; if (pr != null) y.d.r = pr;
+      if (had != null && pm === Math.round(had / MIN)) y.end = at + had;            // minutes not changed: keep the exact length
+      else if (pm) y.end = at + Math.round(pm * MIN); else delete y.end;
     }
     if (!x) setUi('feedType', t);
     put(y, x ? 'Saved.' : describe(y) + '.');
@@ -1566,7 +1654,15 @@ function openFeed(x, type) {
       $$('[data-t]', f).forEach(function (el) { el.hidden = el.getAttribute('data-t').split(' ').indexOf(t) < 0; });
     });
   }
+  function startPump() {
+    var m = num(f.tm.value) || 0, n = num(f.tx.value), err = $('.err', f);
+    if (!(n > 0) || n > 120 || m < 0 || m > 60) { err.textContent = 'Set massage (0 to 60 minutes) and expression (up to 120 minutes).'; return; }
+    d.close(); pumpStart(m, n);
+  }
+  if (f.tm) [f.tm, f.tx].forEach(function (el) { el.addEventListener('keydown', function (ev) { if (ev.key === 'Enter') { ev.preventDefault(); startPump(); } }); });
   d.addEventListener('click', function (ev) {
+    if (ev.target.closest('[data-pumpstart]')) { startPump(); return; }
+    if (ev.target.closest('[data-pumpback]')) { d.close(); put(just); return; }
     var b = ev.target.closest('[data-amt]'); if (b) { f.amt.value = b.getAttribute('data-amt'); return; }
     var st = ev.target.closest('[data-start]');
     if (st) { var sd = st.getAttribute('data-start'); setUi('feedType', 'breast'); d.close(); startTimer('feed', Date.now(), { side: sd, since: Date.now(), l: 0, r: 0, last: sd }); toast('Feeding on the ' + (sd === 'L' ? 'left' : 'right') + '. Timer started.'); }
@@ -2076,7 +2172,7 @@ function nightOn() {
 function nightOff() {
   hush(); NA.on = false; setUi('alarmOn', undefined);
   var el = $('#night'); if (el) el.hidden = true;
-  if (window.keepAwake) keepAwake(tab() === 'labor');
+  awake();
   toast('Night alarm is off.');
 }
 function nightPaint() {
@@ -2490,6 +2586,8 @@ $app.addEventListener('click', function (ev) {
     case 'growth': openGrowth(); break;
     case 'nap': openNap(); break;
     case 'tummy-done': tummyDone(); break;
+    case 'pump-switch': pumpSwitch(); break;
+    case 'pump-done': pumpDone(); break;
   }
 });
 window.addEventListener('popstate', route);
