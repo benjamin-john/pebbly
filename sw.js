@@ -23,7 +23,7 @@ const PAGES = ['/', '/install/',
 const FILES = ['/theme.js', '/nav.js', '/keepawake.js', '/play/sync.js', '/lock.js', '/doc.js', '/migrate.js', '/notify.js', '/backup.js',
   '/rsvp/config.js', '/poll/config.js', '/whichdayworks/config.js',
   '/manifest.webmanifest', '/icons/favicon.png', '/icons/icon-192.png', '/icons/icon-512.png',
-  '/icons/maskable-192.png', '/icons/maskable-512.png', '/icons/apple-touch-icon.png', '/icons/badge-96.png'];
+  '/icons/maskable-192.png', '/icons/maskable-512.png', '/icons/apple-touch-icon.png', '/icons/badge-96.png', '/icons/blank-192.png'];
 const STAMP = '/__pebbly_saved_at';
 const DAY = 24 * 60 * 60 * 1000;
 
@@ -75,10 +75,11 @@ self.addEventListener('push', e => {
   try { d = e.data ? e.data.json() : {}; } catch (x) {}
   const N = self.PebblyNotify;
   const v = N ? N.alertView(d) : { title: 'Pebbly', body: 'Something new', url: '/', tag: 'pebbly' };
-  // no `icon`: Android already shows the badge, so a big Pebbly logo beside it was a repeat (Ben asked for it gone)
+  // `icon` is a see-through picture on purpose: Android already shows the badge, so a big Pebbly logo beside it was a
+  // repeat (Ben asked for it gone), and with no icon at all Chrome draws a gray circle with a "P" there instead
   // urgent ones (feed reminders, labor): stay until dismissed and vibrate longer
   e.waitUntil(self.registration.showNotification(v.title, Object.assign({
-    body: v.body, tag: v.tag, renotify: true, badge: '/icons/badge-96.png', data: { url: v.url }
+    body: v.body, tag: v.tag, renotify: true, badge: '/icons/badge-96.png', icon: '/icons/blank-192.png', data: { url: v.url }
   }, v.urgent ? { requireInteraction: true, vibrate: [500, 200, 500, 200, 900] } : {})));
 });
 self.addEventListener('notificationclick', e => {
