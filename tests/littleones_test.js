@@ -160,7 +160,7 @@ const until = async (fn, ms) => { const t = Date.now(); while (Date.now() - t < 
   check((await a.textContent('#top')).length > 0 && (await a.textContent('#view')).includes('Next dose allowed'), 'next dose shown');
   const tot = await a.evaluate(() => __lo.totals(new Date().setHours(0, 0, 0, 0)));
   check(tot.feeds === 2 && tot.wet === 1 && tot.bottle === 3, 'today totals: ' + JSON.stringify(tot));
-  check((await a.textContent('.totals')).includes('1 / 0'), 'wet / dirty shown');
+  check(/Wet1.*Dirty0/.test(await a.textContent('.totals')), 'wet / dirty shown');
   await shot(a, 'today');
 
   /* ---- editing and deleting */

@@ -229,6 +229,9 @@ the link (choice kept in `pebbly_play_view`) and who has joined so far, updated 
   red card at the top of Today, the rest in Medicines under the buttons, folded into one line (`medsOpen` in `pebbly_little_ui`); the Medicine button lists the repeating ones to log, then one-off doses; ✓ Taken always asks when (Now is preselected), since doses are often logged late. `lo_med_tick()` (pg_cron job `little-ones-medicine`) sends `little.med_due`: required
   = when due + 3 repeats 30 min apart, as needed = once when allowed again. Copy for AI and the doctor summary only include the baby's medicine
   (`isBabys`); exports include everyone's with a `for` column. `phoneBox` is the shared "This phone" part of the reminder dialogs. Test: `tests/littleones_meds_test.js`.
+  Today so far (`progressCard`; targets `autoGoals`, `openGoals`): totals with bars toward daily targets from age and weight (rules and sources in the comment
+  above `goals()`), overridden in shared `lo.goals` (milk/pump in ml; missing = automatic, 0 = none, `off`). Keep the cautious gaps (no milk target before day 5, for
+  early babies or while any feeds are at the breast; none for pumping) and never color a shortfall as a warning. Test: `tests/littleones_goals_test.js`.
   Contraction timer "It started … ago" chips (`CT_AGO`, `contractionAgo`): before Start a chip starts the timer that far back; while
   timing, a chip sets the start to that long before Start was tapped (`d.tap`), so another pick replaces it. Never before the last one's end.
   ⋯ → Export everything (`openExport`): JSON (`exportJson`) or a ZIP of CSVs (`exportCsvs`, one per kind + all_entries + daily_totals;

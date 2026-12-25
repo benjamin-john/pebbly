@@ -98,7 +98,7 @@ const local = ms => { const d = new Date(ms), p = n => String(n).padStart(2, '0'
   await a.click('[data-act=tummy-done]');
   const tm = (await ents(a)).find(x => x.k === 'tummy');
   check(tm && tm.end - tm.at >= 6 * 60e3, 'tummy time timer saved');
-  check((await a.textContent('#view')).includes('tummy time'), 'today shows tummy time');
+  check((await a.textContent('#progress')).includes('Tummy time'), 'today shows tummy time');
   await a.click('[data-act=log][data-m=bath]'); await a.click('dialog [type=submit]');
   await a.click('[data-act=log][data-m=potty]'); await a.click('dialog [data-pt=pee]');
   await a.click('[data-act=log][data-m=potty]'); await a.click('dialog [name=acc]'); await a.click('dialog [data-pt=both]');
