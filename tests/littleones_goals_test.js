@@ -48,6 +48,13 @@ const D = 864e5;
   s = await txt(); check(!/Milk/.test(s) && /Fed5 ozFeeds3 \/ 8At the breast10m/.test(s), 'no milk target while nursing: ' + s);
   await a.click('[data-act=goals]'); await a.uncheck('dialog [name=on]'); await a.click('dialog [type=submit]'); check(!(await a.$('#progress .gb')) && /Wet2/.test(await txt()), 'targets off, totals stay');
   await a.click('[data-act=goals]'); await a.check('dialog [name=on]'); await a.click('dialog [type=submit]');
+  await a.click('.tabs [data-v=charts]'); await a.waitForSelector('svg.chart');
+  const card = t => a.locator('section.card', { has: a.locator('h2', { hasText: t }) });
+  check(/oz per day/.test(await card('Pumped').textContent()) && /Nothing logged yet/.test(await card('Tummy time').textContent()), 'pumped chart, and tummy time before any is logged');
+  const bars = card('Pumped').locator('svg.chart [data-tip]'); check(await bars.count() > 0, 'pumped bars can be tapped');
+  if (await bars.count()) { await bars.last().click({ force: true }); const tip = await card('Pumped').locator('.ctip').textContent(); check(/3.5 oz in 1 session/.test(tip), 'day total: ' + tip); }
+  await card('Pumped').scrollIntoViewIfNeeded(); if (SS) await a.screenshot({ path: SS + '/pumpchart.png' });
+  await a.click('.tabs [data-v=today]');
   await a.emulateMedia({ colorScheme: 'dark' }); await a.setViewportSize({ width: 360, height: 740 }); await shot(a, '#progress', 'goals-dark');
   check(await a.evaluate(() => document.documentElement.scrollWidth) <= 360, 'fits 360px'); check(!errs.length, 'page errors: ' + errs);
   console.log(pass + ' passed, ' + fail + ' failed'); await b.close(); process.exit(fail ? 1 : 0);

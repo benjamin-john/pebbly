@@ -208,7 +208,7 @@ the link (choice kept in `pebbly_play_view`) and who has joined so far, updated 
   Test: `tests/littleones_test.js` (calls `lo_remind_tick(p_now)` directly; the test database has no pg_cron).
   More kinds (`20261209000000_little_ones_more_kinds.sql`, only `_lo_put`'s list): solids (`d.f` foods list, `amt`, `like`, `react`;
   History → Foods tried with common allergens ticked), tummy (a timer like sleep), bath, potty (`pee`/`poo`/`acc`). Charts tab: inline SVG
-  drawn from the log (day-by-day rhythm, sleep/feeds/bottle/diapers/tummy bars, tap a bar for the day). Growth percentiles: WHO LMS
+  drawn from the log (day-by-day rhythm, sleep/feeds/bottle/diapers/pumped/tummy bars, tap a bar for the day). Growth percentiles: WHO LMS
   tables inline (`WHO`, from pygrowup), needs `lo.sex`; corrected age when born 3+ weeks before `lo.due`. Next nap (`napGuess`, no AI):
   age wake window (`WAKE`) blended with baby's own daytime wake windows near that time of day; "bedtime" near the usual bedtime,
   nothing at night. Today screen: Feed, Diaper, Sleep big, then a button per other kind (`LOGS`, `openLog`; no More menu).

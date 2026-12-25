@@ -728,7 +728,7 @@ function row(x, opts) {
 /* ------------------------------------------------------------------ numbers */
 // One day's totals (from midnight).
 function totals(from) {
-  var to = from + DAY, now = Date.now(), t = { feeds: 0, breast: 0, bottle: 0, bottles: 0, pumped: 0, wet: 0, dirty: 0, diapers: 0, sleep: 0, naps: 0, tummy: 0, solids: 0, baths: 0, potty: 0, accidents: 0 };
+  var to = from + DAY, now = Date.now(), t = { feeds: 0, breast: 0, bottle: 0, bottles: 0, pumped: 0, pumps: 0, wet: 0, dirty: 0, diapers: 0, sleep: 0, naps: 0, tummy: 0, solids: 0, baths: 0, potty: 0, accidents: 0 };
   entries(null, from - DAY, to).forEach(function (x) {
     var inDay = x.at >= from && x.at < to, d = x.d || {};
     if (x.k === 'sleep') {
@@ -748,7 +748,7 @@ function totals(from) {
     else if (x.k === 'potty') { if (d.acc) t.accidents++; else if (d.pee || d.poo) t.potty++; }
     else if (x.k === 'feed') { t.feeds++; var s = feedSecs(x); t.breast += (s.l + s.r) * 1000; }
     else if (x.k === 'bottle') { t.feeds++; t.bottles++; t.bottle += amtIn(d.amt, d.unit); }
-    else if (x.k === 'pump') t.pumped += amtIn((d.l || 0) + (d.r || 0), d.unit);
+    else if (x.k === 'pump') { if (!(d.exp && typeof x.end !== 'number')) t.pumps++; t.pumped += amtIn((d.l || 0) + (d.r || 0), d.unit); }
     else if (x.k === 'diaper') { t.diapers++; if (d.wet) t.wet++; if (d.dirty) t.dirty++; }
   });
   return t;
@@ -1362,12 +1362,16 @@ function viewCharts() {
     function (v) { return String(round(v, 1)); },
     function (t) { return dayLabel(t.day) + ': ' + t.wet + ' wet, ' + t.dirty + ' dirty'; }, 'Wet and dirty diapers per day', { min: 4 }) +
     legend([['var(--c-wet)', 'Wet'], ['var(--c-dirty)', 'Dirty']]));
-  if (days.some(function (t) { return t.tummy; })) {
-    a = avgOf(days, 'tummy');
-    h += chartCard('🤸 Tummy time', a != null ? 'avg ' + short(a) + ' a day' : '', barChart(days, [{ key: 'tummy', color: 'var(--brand)' }],
-      function (v, ax) { return ax ? Math.round(v / MIN) + 'm' : short(v); },
-      function (t) { return dayLabel(t.day) + ': ' + (t.tummy ? short(t.tummy) : 'none'); }, 'Minutes of tummy time per day', { div: 10 * MIN, min: 20 * MIN }));
-  }
+  a = avgOf(days, 'pumped');
+  h += chartCard('🫙 Pumped', a ? 'avg ' + amt(a, unit()) + ' a day' : '', barChart(days, [{ key: 'pumped', color: 'var(--brand)' }],
+    function (v, ax) { return ax ? String(round(v, unit() === 'oz' ? 1 : 0)) : amt(v, unit()); },
+    function (t) { return dayLabel(t.day) + ': ' + (t.pumps ? amt(t.pumped, unit()) + ' in ' + plural(t.pumps, 'session') : 'none logged'); }, 'Milk pumped per day (' + unit() + ')', { min: unit() === 'oz' ? 4 : 100 }) +
+    '<p class="hint" style="margin-top:6px">' + (days.some(function (t) { return t.pumps; }) ? unit() + ' per day' : 'Nothing logged yet. Log it with Pump on Today.') + '</p>');
+  a = avgOf(days, 'tummy');
+  h += chartCard('🤸 Tummy time', a ? 'avg ' + short(a) + ' a day' : '', barChart(days, [{ key: 'tummy', color: 'var(--brand)' }],
+    function (v, ax) { return ax ? Math.round(v / MIN) + 'm' : short(v); },
+    function (t) { return dayLabel(t.day) + ': ' + (t.tummy ? short(t.tummy) : 'none logged'); }, 'Minutes of tummy time per day', { div: 10 * MIN, min: 20 * MIN }) +
+    (days.some(function (t) { return t.tummy; }) ? '' : '<p class="hint" style="margin-top:6px">Nothing logged yet. Log it with Tummy time on Today.</p>'));
   h += growthCard();
   return h;
 }
