@@ -203,6 +203,12 @@ legend{font-weight:600;font-size:15px;margin-bottom:6px;padding:0}
 .meds .mi b,.meds .mi small{display:block}
 .meds .mi small{font-size:14px;color:var(--muted)}
 .meds .btn{flex:none}
+.medsfold{padding:0 14px}
+.mfold{display:flex;align-items:center;gap:8px;width:100%;min-height:48px;padding:0;border:0;background:none;color:var(--ink);font:inherit;text-align:left;cursor:pointer}
+.mfold b{flex:none}
+.mfold span{flex:1;min-width:0;text-align:right;font-size:14px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mfold i{flex:none;font-style:normal;color:var(--muted)}
+.medsfold .btn.wide{margin:6px 0 14px}
 .medsdue{border:2px solid var(--bad);background:var(--bad-t)}
 .medsdue .mi small{color:var(--ink)}
 .run{background:var(--brand-t);border-color:var(--brand)}
@@ -1752,15 +1758,22 @@ function medStatus(i) {
     i.ready ? 'As needed · OK to take now' : 'As needed · OK after ' + soon(i.due)) + (i.last ? ' · last ' + whenText(i.last.at) : '');
 }
 function medList() { return Object.keys(meds()).map(medInfo).sort(function (a, b) { return (b.m.need || 0) - (a.m.need || 0) || a.due - b.due; }); }
+function medRows(l, due) {
+  return '<ul class="meds">' + l.map(function (i) {
+    return '<li><button type="button" class="mi" data-act="med-open" data-id="' + esc(i.id) + '"><b>' + esc(i.m.n + (i.m.dose ? ' ' + i.m.dose : '')) + ' · ' + esc(forName(i.m)) + '</b>' +
+      '<small data-medst="' + esc(i.id) + '">' + esc(medStatus(i)) + '</small></button>' +
+      '<button type="button" class="btn small' + (due ? ' primary' : '') + '" data-act="med-take" data-id="' + esc(i.id) + '" aria-label="' + esc(i.m.n) + ' taken">✓ Taken</button></li>';
+  }).join('') + '</ul>';
+}
+// Today: required ones that are due in a red card; the rest folded into one line (open or not is remembered on this phone).
 function medsCard(due) {
   var l = medList().filter(function (i) { return i.over === due; });
   if (!l.length) return '';
-  return '<section class="card' + (due ? ' medsdue' : '') + '" id="' + (due ? 'medsdue' : 'meds') + '"><div class="cardhead"><h2>💊 ' + (due ? 'Medicine due' : 'Medicines') + '</h2>' +
-    (due ? '' : '<button type="button" class="btn small" data-act="med-add">＋ Add</button>') + '</div><ul class="meds">' + l.map(function (i) {
-      return '<li><button type="button" class="mi" data-act="med-open" data-id="' + esc(i.id) + '"><b>' + esc(i.m.n + (i.m.dose ? ' ' + i.m.dose : '')) + ' · ' + esc(forName(i.m)) + '</b>' +
-        '<small data-medst="' + esc(i.id) + '">' + esc(medStatus(i)) + '</small></button>' +
-        '<button type="button" class="btn small' + (due ? ' primary' : '') + '" data-act="med-take" data-id="' + esc(i.id) + '" aria-label="' + esc(i.m.n) + ' taken">✓ Taken</button></li>';
-    }).join('') + '</ul></section>';
+  if (due) return '<section class="card medsdue" id="medsdue"><div class="cardhead"><h2>💊 Medicine due</h2></div>' + medRows(l, true) + '</section>';
+  var open = !!ui().medsOpen, nx = l.filter(function (i) { return i.m.need; })[0];
+  return '<section class="card medsfold" id="meds"><button type="button" class="mfold" data-act="meds-fold" aria-expanded="' + open + '"><b>💊 Medicines (' + l.length + ')</b>' +
+    '<span>' + (nx && !open ? esc(nx.m.n) + ' ' + esc(soon(nx.due)) : '') + '</span><i aria-hidden="true">' + (open ? '▴' : '▾') + '</i></button>' +
+    (open ? medRows(l) + '<button type="button" class="btn small wide" data-act="med-add">＋ Add a repeating medicine</button>' : '') + '</section>';
 }
 // Keeps the times fresh, and moves a medicine to the red card the moment it's due.
 var medSig = '';
@@ -1768,7 +1781,7 @@ function medTick() {
   if (!S || !me() || !$('#view')) return;
   var l = medList(), sig = l.map(function (i) { return i.id + i.over; }).join();
   if (sig !== medSig) { medSig = sig; if (l.length) render({}); return; }
-  l.forEach(function (i) { var el = $('[data-medst="' + i.id + '"]'); if (el) el.textContent = medStatus(i); });
+  l.forEach(function (i) { $$('[data-medst="' + i.id + '"]').forEach(function (el) { el.textContent = medStatus(i); }); });
 }
 function setMed(id, val) {
   if (!D) { toast('Still loading. Try again in a moment.'); return false; }
@@ -1862,21 +1875,24 @@ function openPlan(id) {
   });
 }
 function openMed(x) {
-  var dd = (x && x.d) || {}, names = {};
-  entries('med').reverse().forEach(function (e) { if (e.d && e.d.name && !names[medKey(e.d.name, e.d)]) names[medKey(e.d.name, e.d)] = e; });
+  var dd = (x && x.d) || {}, names = {}, rep = x ? [] : medList().sort(function (a, b) { return b.over - a.over; }), repKeys = rep.map(function (i) { return medKey(i.m.n, i.m); });
+  entries('med').reverse().forEach(function (e) { if (e.d && e.d.name && repKeys.indexOf(medKey(e.d.name, e.d)) < 0 && !names[medKey(e.d.name, e.d)]) names[medKey(e.d.name, e.d)] = e; });
   var chips = Object.keys(names).slice(0, 6).map(function (k) { var e = names[k]; return '<button type="button" class="chip" data-med="' + esc(e.id) + '">' + esc(e.d.name) + (e.d.for ? ' · ' + esc(forName(e.d)) : '') + '</button>'; }).join('');
   var d = dialog('<form novalidate autocomplete="off">' + head(x ? 'Edit medicine' : '💊 Medicine') +
-    (x ? '' : '<button type="button" class="btn ghost wide" data-plan style="margin-bottom:16px">🔁 Set up a repeating medicine</button><p class="lbl">Or log one dose</p>') +
+    (rep.length ? medRows(rep) : '') +
+    (x ? '' : '<button type="button" class="btn ghost wide" data-plan style="margin:' + (rep.length ? '8px' : '0') + ' 0 16px">🔁 Set up a repeating medicine</button>' +
+      (rep.length ? '<details data-once><summary>Log a different medicine</summary>' : '<p class="lbl">Or log one dose</p>')) +
     (chips && !x ? '<div class="chips" style="margin-bottom:12px">' + chips + '</div>' : '') +
     '<label class="fld"><span>What</span><input type="text" name="name" maxlength="40" value="' + esc(dd.name || '') + '" placeholder="Tylenol, vitamin D…"></label>' +
     '<label class="fld"><span>Dose <span class="pl-opt">(optional)</span></span><input type="text" name="dose" maxlength="30" value="' + esc(dd.dose || '') + '" placeholder="2.5 ml"></label>' +
     whoHtml(dd) +
     '<label class="fld"><span>Can be given every … hours <span class="pl-opt">(optional)</span></span><input type="number" inputmode="decimal" min="0" max="720" step="any" name="every" value="' + esc(dd.every || '') + '">' +
       '<small>From the label or your doctor. The Today screen then shows when the next dose is allowed.</small></label>' +
-    whenHtml(x ? x.at : 0) + saveBtns(x) + '<p class="err" role="alert"></p></form>');
+    whenHtml(x ? x.at : 0) + saveBtns(x) + '<p class="err" role="alert"></p>' + (rep.length ? '</details>' : '') + '</form>');
   wireWho($('form', d));
   d.addEventListener('click', function (ev) {
     if (ev.target.closest('[data-plan]')) { d.close(); openPlan(); return; }
+    var t = ev.target.closest('.meds [data-id]'); if (t) { d.close(); openTake(t.getAttribute('data-id')); return; }
     var b = ev.target.closest('[data-med]'); if (!b) return;
     var e = E[b.getAttribute('data-med')]; if (!e) return; var f = $('form', d);
     f.name.value = e.d.name || ''; f.dose.value = e.d.dose || ''; f.every.value = e.d.every || '';
@@ -2743,6 +2759,7 @@ $app.addEventListener('click', function (ev) {
     case 'growth': openGrowth(); break;
     case 'nap': openNap(); break;
     case 'tummy-done': tummyDone(); break;
+    case 'meds-fold': setUi('medsOpen', ui().medsOpen ? undefined : true); render({}); break;
     case 'med-add': openPlan(); break;
     case 'med-open': case 'med-take': openTake(b.getAttribute('data-id')); break;
     case 'pump-switch': pumpSwitch(); break;

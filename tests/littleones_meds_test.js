@@ -28,7 +28,7 @@ const H = 3600e3, M = 60e3;
   await c.goto(a.url()); await c.click('[data-act=iam][data-slot=b]');
 
   const plan = async (o) => {
-    if (await a.$('[data-act=med-add]')) await a.click('[data-act=med-add]'); else { await a.click('[data-act=log][data-m=med]'); await a.click('[data-plan]'); }
+    await a.click('[data-act=log][data-m=med]'); await a.click('[data-plan]');
     if (o.look) await o.look();
     await a.fill('dialog [name=name]', o.n); await a.fill('dialog [name=every]', String(o.every)); if (o.dose) await a.fill('dialog [name=dose]', o.dose);
     if (o.who) await a.click('dialog [name=for][value=' + o.who + '] + span'); if (o.fn) await a.fill('dialog [name=fn]', o.fn);
@@ -67,6 +67,8 @@ const H = 3600e3, M = 60e3;
   await c.click('#medsdue [data-act=med-take]');
   check(/When was it taken/.test(await c.textContent('dialog')) && (await doses(c)).length === 0, 'Taken asks when first');
   await c.waitForTimeout(300); await shot(c, 'med-when'); await c.click('dialog [type=submit]');
+  check(!(await c.$('#medsdue')) && /Medicines \(1\)/.test(await c.textContent('#meds')) && /Ibuprofen/.test(await c.textContent('.mfold span')) && !(await c.$('#meds .meds')), 'the rest is folded into one line');
+  await c.click('.mfold'); await a.waitForSelector('.mfold'); await a.click('.mfold');
   check(!(await c.$('#medsdue')) && /Next /.test(await c.textContent('#meds')), 'Taken clears it');
   check(await until(async () => !(await a.$('#medsdue'))), 'cleared on the other phone too');
   check(/Ibuprofen 600 mg \(every 6 h\) · Mother/.test(await a.textContent('#view .tl')) && /Ben/.test(await a.textContent('#view .tl')), 'log says who it was for and who logged it');
@@ -93,11 +95,15 @@ const H = 3600e3, M = 60e3;
   /* ---- as needed, for someone else */
   await plan({ n: 'Tylenol', every: 6, who: 'other', fn: 'Ben', prn: true });
   check(!(await a.$('#medsdue')) && /Tylenol · Ben/.test(await a.textContent('#meds')) && /OK to take now/.test(await a.textContent('#meds')), 'as needed is never overdue');
-  await a.click('[data-act=log][data-m=med]');           // logged by hand: same name and person counts as a dose of it
+  await a.click('[data-act=log][data-m=med]');
+  check(await a.locator('dialog .meds li').count() === 3 && !(await a.isVisible('dialog [name=name]')), 'Medicine button lists the repeating ones first'); await a.waitForTimeout(300); await shot(a, 'med-button');
+  await a.click('dialog .meds li:has-text("Tylenol") [data-act=med-take]');
+  check(/When was it taken/.test(await a.textContent('dialog[open]')) && await a.locator('dialog[open]').count() === 1, 'and logs them'); await a.click('dialog[open] [data-close]');
+  await a.click('[data-act=log][data-m=med]'); await a.click('dialog [data-once] > summary');           // logged by hand: same name and person counts as a dose of it
   await a.fill('dialog [name=name]', 'tylenol'); await a.click('dialog [name=for][value=other] + span'); await a.fill('dialog [name=fn]', 'Ben'); await a.click('dialog [type=submit]');
   check(/OK after/.test(await a.textContent('#meds li:has-text("Tylenol")')), 'hand-logged dose counts');
   await until(() => sql(`select count(*) from lo_entries where kind='med' and data->>'fn'='Ben'`) === '1');
-  await a.click('[data-act=log][data-m=med]');           // the baby's Tylenol is a different one
+  await a.click('[data-act=log][data-m=med]'); await a.click('dialog [data-once] > summary');           // the baby's Tylenol is a different one
   await a.fill('dialog [name=name]', 'Tylenol'); await a.fill('dialog [name=dose]', '1.25 ml'); await a.click('dialog [type=submit]');
   const ds = await doses(a), ty = ds.find(x => x.d.fn === 'Ben');
   check(ty.d.m && !ds.find(x => x.d.dose === '1.25 ml').d.m, 'same name for another person isn’t');
@@ -126,7 +132,8 @@ const H = 3600e3, M = 60e3;
   check(!(await a.$('#medsdue')), 'not due for a moment'); check(await until(() => a.$('#medsdue')), 'turns red by itself when due');
   await a.click('#medsdue .mi'); await a.click('[data-edit]'); await a.click('[data-stop]');
   check(!(await a.$('#medsdue')) && !(await a.textContent('#meds')).includes('Iron'), 'stopped');
-  await a.setViewportSize({ width: 360, height: 740 });
+  await a.click('.mfold'); check(!(await a.$('#meds .meds')), 'folds up again');
+  await a.setViewportSize({ width: 360, height: 740 }); await a.evaluate(() => document.querySelector('#meds').scrollIntoView({ block: 'center' })); await shot(a, 'med-folded');
   check(await a.evaluate(() => document.documentElement.scrollWidth) <= 360, 'fits 360px');
   check(!errs.length, 'page errors: ' + errs);
   console.log(pass + ' passed, ' + fail + ' failed');
