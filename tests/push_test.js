@@ -252,7 +252,7 @@ async function decrypt(body, sub) {
     if (!shown.length) await pg.waitForTimeout(200);
   }
   check(shown.length === 1 && shown[0].title === '📅 Cabin weekend' && shown[0].body === '🎯 The date is set: Sat, Dec 5 (2 days)' && shown[0].url === '/whichdayworks/?e=abcdefgh', 'service worker shows the alert: ' + JSON.stringify(shown));
-  check(shown.length === 1 && !shown[0].icon && shown[0].badge.endsWith('/icons/badge-96.png'), 'only the small Pebbly icon, no second one');
+  check(shown.length === 1 && shown[0].icon.endsWith('/icons/blank-192.png') && shown[0].badge.endsWith('/icons/badge-96.png'), 'only the small Pebbly icon, no second one');
   check(!swErrs.length && !host.errs.length && !guest.errs.length && !nn.errs.length, 'page errors: ' + swErrs.concat(host.errs, guest.errs, nn.errs).join('; '));
 
   console.log(pass + ' passed, ' + fail + ' failed');
