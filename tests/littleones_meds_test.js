@@ -2,7 +2,7 @@
 // Setup: sh tests/setup_db.sh littleones; serve the repo root: python3 -m http.server 8793
 // Run:   NODE_PATH=$(npm root -g) node tests/littleones_meds_test.js [db] [port] [screenshot dir]
 // Covers: setting one up, the red card, Taken (asks when, with undo) on both phones, too-early warning, as needed, Skip, the
-// person in the log, hand-logged doses counting, baby-only AI and doctor text, lo_med_tick timing, repeats and clearing, stop.
+// person in the log, hand-logged doses counting, baby-only AI and doctor text, lo_med_tick timing, one reminder per dose and clearing, stop.
 const { chromium, devices } = require('playwright');
 const { spawnSync } = require('child_process');
 const { phone } = require('./pg_bridge');
@@ -53,7 +53,7 @@ const H = 3600e3, M = 60e3;
   const tick = ms => sql(`select lo_med_tick(to_timestamp(${ms} / 1000.0))`);
   check(tick(start - M) === '0', 'no reminder before it’s due');
   check(tick(start + M) === '1' && tick(start + 2 * M) === '0', 'one when due');
-  check(tick(start + 31 * M) === '1' && tick(start + 61 * M) === '1' && tick(start + 91 * M) === '1' && tick(start + 121 * M) === '0', 'three more, 30 minutes apart');
+  check([31, 61, 91, 121].every(m => tick(start + m * M) === '0') && sql(`select count(*) from notifications where type='little.med_due'`) === '1', 'only once, even if nobody marks it taken');
   const det = JSON.parse(sql(`select detail from notifications where type='little.med_due' order by id limit 1`));
   const al = await a.evaluate(d => PebblyNotify.alertView({ app: 'little', type: 'little.med_due', name: 'Ibuprofen', detail: d }), det);
   check(/^💊 Time for Mother’s Ibuprofen 600 mg \(due /.test(al.body) && al.urgent, 'alert wording: ' + al.body);

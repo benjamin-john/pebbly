@@ -1935,7 +1935,7 @@ function openPlan(id) {
   function sync2() {
     var need = radio(f, 'need') === '1', fd = $('[data-first]', f); if (fd) fd.hidden = !need;
     $('[data-rm]', f).hidden = !f.remind.checked;
-    $('[data-rmt]', f).textContent = need ? 'When a dose is due, then every 30 minutes (3 more times) until it’s marked taken.' : 'Once, when it’s OK to take again.';
+    $('[data-rmt]', f).textContent = need ? 'Once, when a dose is due.' : 'Once, when it’s OK to take again.';
   }
   sync2(); f.addEventListener('change', sync2);
   $('form', d).addEventListener('submit', function (ev) {

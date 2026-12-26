@@ -226,8 +226,8 @@ the link (choice kept in `pebbly_play_view`) and who has joined so far, updated 
   Repeating medicines (Medicine → Set up a repeating medicine; `openPlan`, `openTake`, `medInfo`; `20261223200000_little_ones_medicine.sql`): shared
   `lo.meds[id]` {n, dose, every h, need, remind, for, fn, start, next}. A dose is a `med` entry with `d.m` = id. `for`: absent = the baby, 'mom'
   ("Mother"), 'other' + `fn`; shown on every medicine in the log. Due = last dose + every, never before `next` (Skip this dose). Overdue required ones are in a
-  red card at the top of Today, the rest in Medicines under the buttons, folded into one line (`medsOpen` in `pebbly_little_ui`); the Medicine button lists the repeating ones to log, then one-off doses; ✓ Taken always asks when (Now is preselected), since doses are often logged late. `lo_med_tick()` (pg_cron job `little-ones-medicine`) sends `little.med_due`: required
-  = when due + 3 repeats 30 min apart, as needed = once when allowed again. Copy for AI and the doctor summary only include the baby's medicine
+  red card at the top of Today, the rest in Medicines under the buttons, folded into one line (`medsOpen` in `pebbly_little_ui`); the Medicine button lists the repeating ones to log, then one-off doses; ✓ Taken always asks when (Now is preselected), since doses are often logged late. `lo_med_tick()` (pg_cron job `little-ones-medicine`) sends `little.med_due` once
+  per dose (`20261226163000_little_ones_medicine_once.sql`; Ben doesn't want repeats): required when due, as needed when allowed again. Copy for AI and the doctor summary only include the baby's medicine
   (`isBabys`); exports include everyone's with a `for` column. `phoneBox` is the shared "This phone" part of the reminder dialogs. Test: `tests/littleones_meds_test.js`.
   Today so far (`progressCard`; targets `autoGoals`, `openGoals`): totals with bars toward daily targets from age and weight (rules and sources in the comment
   above `goals()`), overridden in shared `lo.goals` (milk/pump in ml; missing = automatic, 0 = none, `off`). Keep the cautious gaps (no milk target before day 5, for
