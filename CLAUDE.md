@@ -232,6 +232,9 @@ the link (choice kept in `pebbly_play_view`) and who has joined so far, updated 
   Today so far (`progressCard`; targets `autoGoals`, `openGoals`): totals with bars toward daily targets from age and weight (rules and sources in the comment
   above `goals()`), overridden in shared `lo.goals` (milk/pump in ml; missing = automatic, 0 = none, `off`). Keep the cautious gaps (no milk target before day 5, for
   early babies or while any feeds are at the breast; none for pumping) and never color a shortfall as a warning. Test: `tests/littleones_goals_test.js`.
+  "Did baby wake up?" (`askWoke`): saving a new feed, bottle, diaper, solids, tummy time, bath or potty (or starting a feed/tummy timer) while the
+  sleep timer runs asks whether to end the sleep at that entry's start; never ends it by itself, doesn't ask for edits, pumping, medicine or
+  temperature, or entries from before the sleep. The breastfeeding card's top clock is left + right, so it stops while paused. Test: `tests/littleones_sleep_test.js`.
   Contraction timer "It started … ago" chips (`CT_AGO`, `contractionAgo`): before Start a chip starts the timer that far back; while
   timing, a chip sets the start to that long before Start was tapped (`d.tap`), so another pick replaces it. Never before the last one's end.
   ⋯ → Export everything (`openExport`): JSON (`exportJson`) or a ZIP of CSVs (`exportCsvs`, one per kind + all_entries + daily_totals;

@@ -1263,12 +1263,13 @@ function viewToday() {
   var now = Date.now(), h = '', fr = running('feed', 4 * HOUR), sr = running('sleep');
   if (fr) {
     var d = fr.d || {}, s = feedSecs(fr);
-    h += '<section class="card run"><div class="cardhead"><h2>🤱 Feeding</h2><span class="clock" data-clock data-since="' + fr.at + '"></span></div>' +
+    h += '<section class="card run"><div class="cardhead"><h2>🤱 ' + (d.side ? 'Feeding' : 'Feeding paused') + '</h2><span class="clock" data-clock data-base="' + (Math.floor(d.l || 0) + Math.floor(d.r || 0)) + '"' + (d.side ? ' data-since="' + d.since + '"' : '') + '></span></div>' +
+      '<p class="hint">Started ' + esc(fmtTime(fr.at)) + '</p>' +
       '<div class="sides">' + ['L', 'R'].map(function (sd) {
         var on = d.side === sd;
         return '<button type="button" class="side" data-act="feed-side" data-side="' + sd + '" aria-pressed="' + on + '">' + (sd === 'L' ? 'Left' : 'Right') +
           '<span data-clock data-base="' + Math.floor(sd === 'L' ? (d.l || 0) : (d.r || 0)) + '"' + (on ? ' data-since="' + d.since + '"' : '') + '></span>' +
-          '<small>' + (on ? 'tap to pause' : 'tap to switch here') + '</small></button>';
+          '<small>' + (on ? 'tap to pause' : d.side ? 'tap to switch here' : d.last === sd ? 'tap to resume' : 'tap to start') + '</small></button>';
       }).join('') + '</div>' +
       '<div class="dlgbtns"><button type="button" class="btn primary" data-act="feed-done">Done</button><button type="button" class="btn" data-act="entry" data-id="' + esc(fr.id) + '">Edit</button></div></section>';
   }
@@ -1565,6 +1566,26 @@ function wake() {
   var x = JSON.parse(JSON.stringify(sr)); x.end = Date.now();
   put(x, 'Slept ' + dur(x.end - x.at) + '.');
 }
+// Just logged something baby is usually awake for (feed, bottle, diaper, solids, tummy, bath, potty) while the sleep timer
+// runs: ask whether to end the sleep when that began. Never by itself: dream feeds and sleepy diaper changes are common.
+function askWoke(y) {
+  var sr = running('sleep'), at = y.at;
+  if (!sr || at <= sr.at || at > Date.now() + MIN) return;
+  var msg = $toast.firstChild ? $toast.firstChild.textContent : '', undo = toastUndo, woke = false;
+  var d = dialog('<div class="in" id="askwoke">' + head('Did ' + esc(babyName() || 'baby') + ' wake up?') +
+    '<p class="hint" style="margin-bottom:14px">The sleep timer is still going, since ' + esc(fmtTime(sr.at)) + '.</p>' +
+    '<button type="button" class="btn primary wide" data-woke>Woke up at ' + esc(fmtTime(at)) + '</button>' +
+    '<button type="button" class="btn wide" data-close style="margin-top:8px">Still asleep</button></div>');
+  $('[data-woke]', d).addEventListener('click', function () {
+    woke = true; d.close();
+    var cur = E[sr.id];                                        // the other phone may have ended or changed it meanwhile
+    if (!cur || typeof cur.end === 'number' || at <= cur.at) { toast('The sleep timer was already changed.'); return; }
+    var x = JSON.parse(JSON.stringify(cur)); x.end = Math.min(at, Date.now());
+    put(x, 'Slept ' + dur(x.end - x.at) + '.');
+  });
+  // the question covered the "saved" message: show it again, with its Undo
+  d.addEventListener('close', function () { if (!woke && msg) toast(msg, undo); });
+}
 function tummyDone() {
   var tr = running('tummy', 2 * HOUR); if (!tr) return;
   var x = JSON.parse(JSON.stringify(tr)); x.end = Date.now();
@@ -1745,6 +1766,7 @@ function openFeed(x, type, just) {
     }
     if (!x) setUi('feedType', t);
     put(y, x ? 'Saved.' : describe(y) + '.');
+    if (!x && t !== 'pump') askWoke(y);
   });
   if (!x) {
     f.addEventListener('change', function (ev) {
@@ -1764,7 +1786,7 @@ function openFeed(x, type, just) {
     if (ev.target.closest('[data-pumpback]')) { d.close(); put(just); return; }
     var b = ev.target.closest('[data-amt]'); if (b) { f.amt.value = b.getAttribute('data-amt'); return; }
     var st = ev.target.closest('[data-start]');
-    if (st) { var sd = st.getAttribute('data-start'); setUi('feedType', 'breast'); d.close(); startTimer('feed', Date.now(), { side: sd, since: Date.now(), l: 0, r: 0, last: sd }); toast('Feeding on the ' + (sd === 'L' ? 'left' : 'right') + '. Timer started.'); }
+    if (st) { var sd = st.getAttribute('data-start'); setUi('feedType', 'breast'); d.close(); var nf = startTimer('feed', Date.now(), { side: sd, since: Date.now(), l: 0, r: 0, last: sd }); toast('Feeding on the ' + (sd === 'L' ? 'left' : 'right') + '. Timer started.'); askWoke(nf); }
   });
 }
 function openDiaper(x) {
@@ -1789,6 +1811,7 @@ function openDiaper(x) {
     y.at = at; y.d = {}; if (pick !== 'dirty') y.d.wet = 1; if (pick !== 'wet') y.d.dirty = 1;
     var note = tidy(f.note.value).slice(0, 100); if (note) y.d.note = note;
     put(y, x ? 'Saved.' : describe(y) + '.');
+    if (!x) askWoke(y);
   });
 }
 function openSleep(x) {
@@ -2072,6 +2095,7 @@ function openSolids(x) {
     if (f.react.checked) y.d.react = 1; var note = tidy(f.note.value).slice(0, 100); if (note) y.d.note = note;
     var isNew = !x && foods.filter(function (v) { return !known.some(function (k) { return foodKey(k.name) === foodKey(v); }) && !foodsTried().some(function (k) { return foodKey(k.name) === foodKey(v); }); });
     put(y, x ? 'Saved.' : isNew && isNew.length ? 'Saved. First time: ' + isNew.join(', ') + '!' : describe(y) + '.');
+    if (!x) askWoke(y);
   });
 }
 function openTummy(x) {
@@ -2083,7 +2107,7 @@ function openTummy(x) {
     whenHtml(x ? x.at : 0, 'Started') + saveBtns(x) + (x ? '' : '</details>') +
     '<p class="note">Babies need tummy time every day while awake and watched, building up to about an hour a day by 3 months.</p><p class="err" role="alert"></p></form>');
   var nowBtn = $('[data-now]', d);
-  if (nowBtn) nowBtn.addEventListener('click', function () { d.close(); startTimer('tummy'); toast('Tummy time started.'); });
+  if (nowBtn) nowBtn.addEventListener('click', function () { d.close(); var t = startTimer('tummy'); toast('Tummy time started.'); askWoke(t); });
   wireSheet(d, x, function (f) {
     var m = num(f.mins.value), at = readWhen(f), err = $('.err', f);
     if (!at) { err.textContent = 'Pick a time.'; return false; }
@@ -2091,6 +2115,7 @@ function openTummy(x) {
     var y = x ? JSON.parse(JSON.stringify(x)) : { id: newId(), k: 'tummy', d: {} };
     y.at = at; if (m > 0) y.end = at + Math.round(Math.min(240, m) * MIN);
     put(y, x ? 'Saved.' : describe(y) + '.');
+    if (!x) askWoke(y);
   });
 }
 function openBath(x) {
@@ -2103,6 +2128,7 @@ function openBath(x) {
     var y = x ? JSON.parse(JSON.stringify(x)) : { id: newId(), k: 'bath' };
     y.at = at; y.d = {}; var n = tidy(f.note.value).slice(0, 100); if (n) y.d.note = n;
     put(y, x ? 'Saved.' : 'Bath saved.');
+    if (!x) askWoke(y);
   });
 }
 function openPotty(x) {
@@ -2128,6 +2154,7 @@ function openPotty(x) {
     y.at = at; y.d = {}; if (pick === 'pee' || pick === 'both') y.d.pee = 1; if (pick === 'poo' || pick === 'both') y.d.poo = 1;
     if (f.acc.checked) y.d.acc = 1; var n = tidy(f.note.value).slice(0, 100); if (n) y.d.note = n;
     put(y, x ? 'Saved.' : describe(y) + (y.d.acc ? '.' : y.d.pee || y.d.poo ? '. 🎉' : '.'));
+    if (!x) askWoke(y);
   });
 }
 function openContraction(x) {
