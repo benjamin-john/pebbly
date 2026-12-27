@@ -68,6 +68,21 @@ const secs = t => t.trim().split(':').reduce((a, v) => a * 60 + Number(v), 0);
   await a.click('[data-act=log][data-m=pump]'); await a.fill('dialog [name=pl]', '2'); await a.click('dialog [type=submit]');
   check(!await asks(), 'not after pumping');
 
+  /* ---- the feed form asks for the start */
+  const label = () => a.evaluate(() => [...document.querySelectorAll('dialog [data-when] .lbl, dialog .hint')].filter(e => e.offsetParent).map(e => e.textContent).join(' | '));
+  await a.click('[data-act=feed]'); await a.click('dialog .seg span:has-text("Bottle")');
+  check(/When did the feeding start\?.*not the end/.test(await label()), 'bottle asks for the start: ' + await label());
+  await shot(a, 'bottle-when'); await a.emulateMedia({ colorScheme: 'dark' }); await shot(a, 'bottle-when-dark'); await a.emulateMedia({ colorScheme: 'light' });
+  await a.click('dialog .seg span:has-text("Pump")');
+  check((await label()).includes('When did pumping start?') && !(await label()).includes('feeding start'), 'pump has its own wording: ' + await label());
+  await a.click('dialog .seg span:has-text("Breast")'); await a.click('dialog summary');
+  check(/When did the feeding start\?/.test(await label()), 'breast too: ' + await label());
+  await shot(a, 'breast-when');
+  await a.click('dialog [data-close]');
+  await a.click('#view .tl li:has-text("Bottle") [data-act=entry]');
+  check(/When did the feeding start\?/.test(await label()), 'and when editing');
+  await a.click('dialog [data-close]');
+
   /* ---- a feed already over: its start, not its end */
   await a.click('[data-act=feed]'); await a.click('dialog .seg span:has-text("Breast")'); await a.click('dialog summary');
   await a.fill('dialog [name=ml]', '5'); await a.click('dialog [data-t=breast] [data-ago="15"]'); await a.click('dialog [type=submit]');

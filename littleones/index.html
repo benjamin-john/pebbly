@@ -1295,7 +1295,7 @@ function viewToday() {
   if (due && now < due.at + 12 * HOUR) {
     h += '<section class="card nextfeed" data-nextfeed="' + due.at + '"' + (fr ? ' data-feeding' : '') + '><div class="nf"><div><h2 data-nl>🍼 Next feed</h2>' +
       '<b class="nt">' + esc(fmtTime(due.at)) + '</b></div><span class="nin" data-nin></span></div>' +
-      '<p class="hint">' + (due.moved ? 'Moved from ' + esc(fmtTime(due.usual)) + '.' : 'Every ' + every() + ' h, from the last feed at ' + esc(fmtTime(lf.at)) + '.') + '</p>' +
+      '<p class="hint">' + (due.moved ? 'Moved from ' + esc(fmtTime(due.usual)) + '.' : 'Every ' + every() + ' h, from the start of the last feed at ' + esc(fmtTime(lf.at)) + '.') + '</p>' +
       '<div class="nbt"><button type="button" class="btn" data-act="next-move" data-v="-5">−5 min</button><button type="button" class="btn" data-act="next-move" data-v="5">+5 min</button>' +
       '<button type="button" class="btn" data-act="next-pick">Set time</button></div>' +
       (due.moved ? '<button type="button" class="btn small nrs" data-act="next-reset">Back to ' + esc(fmtTime(due.usual)) + '</button>' : '') + '</section>';
@@ -1701,6 +1701,9 @@ function wireSheet(d, x, onSave) {
   if (del) del.addEventListener('click', function () { d.close(); remove(x.id); });
   return f;
 }
+// Feeds are logged by when they started: the next feed, reminders and night alarm all count from there.
+var FEED_WHEN = 'When did the feeding start?', PUMP_WHEN = 'When did pumping start?',
+  FEED_HINT = '<p class="hint" style="margin:-6px 0 16px">Use the start, not the end. The next feed is timed from it.</p>';
 // just: a pump timer that just ended (true, or the entry as it was before Done was tapped, so it can carry on).
 function openFeed(x, type, just) {
   type = x ? (x.k === 'bottle' ? 'bottle' : x.k === 'pump' ? 'pump' : 'breast') : type || ui().feedType || 'breast';
@@ -1720,7 +1723,7 @@ function openFeed(x, type, just) {
       '<div class="row2"><label class="fld"><span>Left (minutes)</span><input type="number" inputmode="decimal" min="0" name="ml" value="' + (x && x.k === 'feed' ? round(s.l / 60, 1) : '') + '"></label>' +
       '<label class="fld"><span>Right (minutes)</span><input type="number" inputmode="decimal" min="0" name="mr" value="' + (x && x.k === 'feed' ? round(s.r / 60, 1) : '') + '"></label></div>' +
       '<fieldset><legend>Ended on</legend>' + seg('last', [['L', 'Left'], ['R', 'Right'], ['', 'Not sure']], x && x.k === 'feed' ? (dd.last || '') : lastSide === 'L' ? 'R' : lastSide === 'R' ? 'L' : '') + '</fieldset>' +
-      (x ? '' : whenHtml(0, 'Started')) +
+      (x ? '' : whenHtml(0, FEED_WHEN) + FEED_HINT) +
       (x ? '' : '</details>') +
     '</div>' +
     '<div data-t="bottle"' + (type === 'bottle' ? '' : ' hidden') + '>' +
@@ -1739,7 +1742,8 @@ function openFeed(x, type, just) {
       '<label class="fld"><span>Right (' + u + ')</span><input type="number" inputmode="decimal" min="0" step="any" name="pr" value="' + (x && x.k === 'pump' && dd.r != null ? round(amtIn(dd.r, dd.unit), 1) : '') + '"></label></div>' +
       '<label class="fld"><span>Minutes <span class="pl-opt">(' + (x && pumpGoing(x) ? 'still going' : 'optional') + ')</span></span><input type="number" inputmode="decimal" min="0" name="pm" value="' + (x && x.k === 'pump' && typeof x.end === 'number' ? Math.round((x.end - x.at) / MIN) : '') + '"></label>' +
     '</div>' +
-    (x ? whenHtml(x.at, 'Started') : '<div data-t="bottle pump"' + (type === 'breast' ? ' hidden' : '') + '>' + whenHtml(0) + '</div>') +
+    (x ? whenHtml(x.at, type === 'pump' ? PUMP_WHEN : FEED_WHEN) + (type === 'pump' ? '' : FEED_HINT) :
+      '<div data-t="bottle pump"' + (type === 'breast' ? ' hidden' : '') + '>' + whenHtml(0, type === 'pump' ? PUMP_WHEN : FEED_WHEN) + '<div data-t="bottle"' + (type === 'bottle' ? '' : ' hidden') + '>' + FEED_HINT + '</div></div>') +
     saveBtns(x) + (just && just.id && pumpTimes(just).left ? '<button type="button" class="btn wide" data-pumpback style="margin-top:8px">Not done, keep pumping</button>' : '') + '<p class="err" role="alert"></p></form>';
   var d = dialog(html), f;
   f = wireSheet(d, x, function (f) {
@@ -1773,6 +1777,7 @@ function openFeed(x, type, just) {
       if (ev.target.name !== 'type') return;
       var t = radio(f, 'type');
       $$('[data-t]', f).forEach(function (el) { el.hidden = el.getAttribute('data-t').split(' ').indexOf(t) < 0; });
+      $('[data-t="bottle pump"] .lbl', f).textContent = t === 'pump' ? PUMP_WHEN : FEED_WHEN;
     });
   }
   function startPump() {
