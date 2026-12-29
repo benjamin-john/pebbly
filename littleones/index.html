@@ -209,6 +209,11 @@ legend{font-weight:600;font-size:15px;margin-bottom:6px;padding:0}
 .mfold span{flex:1;min-width:0;text-align:right;font-size:14px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .mfold i{flex:none;font-style:normal;color:var(--muted)}
 .medsfold .btn.wide{margin:6px 0 14px}
+.jars .chip{min-height:48px;padding:4px 14px;text-align:left;line-height:1.25}
+.jars .chip b,.jars .chip small{display:block}
+.jars .chip small{font-weight:400;font-size:13px}
+.jarrow{display:flex;gap:8px;margin-bottom:8px}
+.jarrow input{flex:1;min-width:0}
 .medsdue{border:2px solid var(--bad);background:var(--bad-t)}
 .medsdue .mi small{color:var(--ink)}
 .run{background:var(--brand-t);border-color:var(--brand)}
@@ -691,10 +696,10 @@ function describe(x) {
       if (len == null) return 'Breastfeeding' + (d.side ? ' (' + (d.side === 'L' ? 'left' : 'right') + ')' : ' (paused)');
       return 'Breastfed ' + dur((s.l + s.r) * 1000) + (parts.length ? ' (' + parts.join(' · ') + ')' : '') + (d.last ? ', ended on ' + (d.last === 'L' ? 'left' : 'right') : '');
     }
-    case 'bottle': return 'Bottle ' + amt(d.amt, d.unit) + (d.milk === 'formula' ? ' formula' : d.milk === 'breast' ? ' breast milk' : '');
+    case 'bottle': return 'Bottle ' + amt(d.amt, d.unit) + (d.milk === 'formula' ? ' formula' : d.milk === 'breast' ? ' breast milk' : '') + jarsText(x);
     case 'pump': if (pumpGoing(x)) return 'Pumping now';
-      if (d.l == null && d.r == null) return 'Pumped' + (len ? ' ' + dur(len, len < MIN) : '');
-      return 'Pumped ' + amt((d.l || 0) + (d.r || 0), d.unit) + (d.l != null && d.r != null ? ' (L ' + amt(d.l, d.unit) + ' · R ' + amt(d.r, d.unit) + ')' : '') + (len ? ', ' + dur(len) : '');
+      if (d.l == null && d.r == null) return 'Pumped' + (len ? ' ' + dur(len, len < MIN) : '') + jarsText(x);
+      return 'Pumped ' + amt((d.l || 0) + (d.r || 0), d.unit) + (d.l != null && d.r != null ? ' (L ' + amt(d.l, d.unit) + ' · R ' + amt(d.r, d.unit) + ')' : '') + (len ? ', ' + dur(len) : '') + jarsText(x);
     case 'diaper': return 'Diaper: ' + (d.wet && d.dirty ? 'wet + dirty' : d.dirty ? 'dirty' : 'wet') + (d.note ? ' (' + d.note + ')' : '');
     case 'sleep': return len == null ? 'Asleep' : 'Slept ' + dur(len);
     case 'med': return (d.name || 'Medicine') + (d.dose ? ' ' + d.dose : '') + (d.every ? ' (every ' + d.every + ' h)' : '') + (forName(d) ? ' · ' + forName(d) : '');
@@ -1161,7 +1166,7 @@ function tick() {
   pumpPaint();
   $$('[data-for]').forEach(function (el) { el.textContent = short(now - Number(el.getAttribute('data-for'))); });
 }
-setInterval(function () { tick(); nightTick(); pumpTick(); medTick(); }, 1000);
+setInterval(function () { tick(); nightTick(); pumpTick(); medTick(); jarTick(); }, 1000);
 
 /* ---------- pregnancy tab */
 function viewBump() {
@@ -1284,7 +1289,7 @@ function viewToday() {
       '<p class="hint">Since ' + esc(fmtTime(tr.at)) + '</p><div class="dlgbtns"><button type="button" class="btn primary" data-act="tummy-done">Done</button>' +
       '<button type="button" class="btn" data-act="entry" data-id="' + esc(tr.id) + '">Edit</button></div></section>';
   }
-  h += pumpCard() + medsCard(true);
+  h += pumpCard() + medsCard(true) + jarsBad();
   // meds that can't be given again yet
   var once = entries('med', now - 7 * DAY).filter(function (x) { return x.d && x.d.every && !(x.d.m && meds()[x.d.m]) && x.at + x.d.every * HOUR > now; }), seenMed = {};
   once.reverse().forEach(function (x) {
@@ -1314,7 +1319,7 @@ function viewToday() {
     '<button type="button" class="bigbtn sleep" data-act="' + (sr ? 'wake' : 'sleep') + '"><span class="e" aria-hidden="true">' + (sr ? '🌤️' : '😴') + '</span>' + (sr ? 'Woke up' : 'Sleep') + '</button>' +
     '</div><div class="logbtns">' + LOGS.map(function (l) {
       return '<button type="button" class="logbtn" data-act="log" data-m="' + l[0] + '"><span class="e" aria-hidden="true">' + l[1] + '</span>' + l[2] + '</button>';
-    }).join('') + '</div>' + medsCard(false) + napLine() +
+    }).join('') + '</div>' + medsCard(false) + jarsCard() + napLine() +
     '<div class="dlgbtns" style="margin:-4px 0 14px"><button type="button" class="btn" data-act="remind">⏰ ' + esc(remindText()) + '</button>' +
     '<button type="button" class="btn" data-act="night">🌙 Night alarm</button></div>';
   var t = totals(dayStart(now)), y = totals(dayStart(now) - DAY);
@@ -1730,6 +1735,7 @@ function openFeed(x, type, just) {
       '<label class="fld"><span>How much (' + u + ')</span><input type="number" inputmode="decimal" min="0" step="any" name="amt" value="' + (x && x.k === 'bottle' ? round(amtIn(dd.amt, dd.unit), 1) : '') + '"></label>' +
       '<div class="chips" style="margin:-6px 0 16px">' + chipsAmt + '</div>' +
       '<fieldset><legend>Milk</legend>' + seg('milk', [['breast', 'Breast milk'], ['formula', 'Formula']], x && x.k === 'bottle' ? dd.milk || 'breast' : lastMilk) + '</fieldset>' +
+      '<div data-jars="bottle"></div>' +
     '</div>' +
     '<div data-t="pump"' + (type === 'pump' ? '' : ' hidden') + '>' +
       (x ? '' : pumpRun() ? '<p class="banner">A pump timer is already running. Use it on the Today screen.</p>' :
@@ -1741,11 +1747,12 @@ function openFeed(x, type, just) {
       '<div class="row2"><label class="fld"><span>Left (' + u + ')</span><input type="number" inputmode="decimal" min="0" step="any" name="pl" value="' + (x && x.k === 'pump' && dd.l != null ? round(amtIn(dd.l, dd.unit), 1) : '') + '"></label>' +
       '<label class="fld"><span>Right (' + u + ')</span><input type="number" inputmode="decimal" min="0" step="any" name="pr" value="' + (x && x.k === 'pump' && dd.r != null ? round(amtIn(dd.r, dd.unit), 1) : '') + '"></label></div>' +
       '<label class="fld"><span>Minutes <span class="pl-opt">(' + (x && pumpGoing(x) ? 'still going' : 'optional') + ')</span></span><input type="number" inputmode="decimal" min="0" name="pm" value="' + (x && x.k === 'pump' && typeof x.end === 'number' ? Math.round((x.end - x.at) / MIN) : '') + '"></label>' +
+      '<div data-jars="pump"></div>' +
     '</div>' +
     (x ? whenHtml(x.at, type === 'pump' ? PUMP_WHEN : FEED_WHEN) + (type === 'pump' ? '' : FEED_HINT) :
       '<div data-t="bottle pump"' + (type === 'breast' ? ' hidden' : '') + '>' + whenHtml(0, type === 'pump' ? PUMP_WHEN : FEED_WHEN) + '<div data-t="bottle"' + (type === 'bottle' ? '' : ' hidden') + '>' + FEED_HINT + '</div></div>') +
     saveBtns(x) + (just && just.id && pumpTimes(just).left ? '<button type="button" class="btn wide" data-pumpback style="margin-top:8px">Not done, keep pumping</button>' : '') + '<p class="err" role="alert"></p></form>';
-  var d = dialog(html), f;
+  var d = dialog(html), f, jb;
   f = wireSheet(d, x, function (f) {
     var t = x ? type : radio(f, 'type'), err = $('.err', f), y = x ? JSON.parse(JSON.stringify(x)) : { id: newId() };
     var whenEl = x ? $('[data-when]', f) : $('[data-t="' + (t === 'breast' ? 'breast' : 'bottle pump') + '"] [data-when]', f), at = readWhen(whenEl);
@@ -1759,12 +1766,14 @@ function openFeed(x, type, just) {
     } else if (t === 'bottle') {
       var a = num(f.amt.value); if (!a || a <= 0) { err.textContent = 'Add how much.'; return false; }
       y.k = 'bottle'; y.d = { amt: a, unit: u, milk: radio(f, 'milk') }; delete y.end;
+      jb.bottle(y.d);
     } else {
       var pl = num(f.pl.value), pr = num(f.pr.value), pm = num(f.pm.value);
       var going = !!x && pumpGoing(x), had = x && typeof x.end === 'number' ? x.end - x.at : null;
       if (x && toInput(at) === toInput(x.at)) y.at = at = x.at;                     // the time box has no seconds
       if (pl == null && pr == null && !pm && !going && had == null) { err.textContent = 'Add how much from at least one side.'; return false; }
       y.k = 'pump'; y.d = { unit: u }; if (going && !pm) { y.d.mas = x.d.mas; y.d.exp = x.d.exp; } if (pl != null) y.d.l = pl; if (pr != null) y.d.r = pr;
+      var bad = jb.pump(y.d); if (bad) { err.textContent = bad; return false; }
       if (had != null && pm === Math.round(had / MIN)) y.end = at + had;            // minutes not changed: keep the exact length
       else if (pm) y.end = at + Math.round(pm * MIN); else delete y.end;
     }
@@ -1772,6 +1781,7 @@ function openFeed(x, type, just) {
     put(y, x ? 'Saved.' : describe(y) + '.');
     if (!x && t !== 'pump') askWoke(y);
   });
+  jb = jarBoxes(d, f, x);
   if (!x) {
     f.addEventListener('change', function (ev) {
       if (ev.target.name !== 'type') return;
@@ -1789,7 +1799,7 @@ function openFeed(x, type, just) {
   d.addEventListener('click', function (ev) {
     if (ev.target.closest('[data-pumpstart]')) { startPump(); return; }
     if (ev.target.closest('[data-pumpback]')) { d.close(); put(just); return; }
-    var b = ev.target.closest('[data-amt]'); if (b) { f.amt.value = b.getAttribute('data-amt'); return; }
+    var b = ev.target.closest('[data-amt]'); if (b) { f.amt.value = b.getAttribute('data-amt'); jb.draw(); return; }
     var st = ev.target.closest('[data-start]');
     if (st) { var sd = st.getAttribute('data-start'); setUi('feedType', 'breast'); d.close(); var nf = startTimer('feed', Date.now(), { side: sd, since: Date.now(), l: 0, r: 0, last: sd }); toast('Feeding on the ' + (sd === 'L' ? 'left' : 'right') + '. Timer started.'); askWoke(nf); }
   });
@@ -1845,6 +1855,218 @@ function openLog(m) {
   if (m === 'solids') openSolids(); else if (m === 'tummy') openTummy(); else if (m === 'bath') openBath(); else if (m === 'potty') openPotty();
   else if (m === 'pump') openFeed(null, 'pump'); else if (m === 'med') openMed(); else if (m === 'temp') openTemp(); else if (m === 'growth') openGrowth();
   else openText(m);
+}
+/* Milk containers: shared settings lo.jars[id] = {n: name, f: fill id} and lo.jarDays (4 if unset). What's inside is worked out
+   from the log: a pump entry carries d.jar + d.fill, a bottle d.jars = [{j, f, a: amount in d.unit}] (d.pour = what was poured, if
+   not what baby drank). Washing gives the container a new fill id, so older entries stop counting. The age is that of the
+   oldest milk in it (CDC: 4 days in the fridge; new milk added counts from the oldest). */
+function jars() { var j = lo().jars; return j && typeof j === 'object' ? j : {}; }
+function jarDays() { return Number(lo().jarDays) || 4; }
+function jarName(n) { return /^\d+$/.test(n) ? 'Container ' + n : n; }
+function jarNames(x) {
+  var d = x.d || {}, ids = d.jar ? [d.jar] : Array.isArray(d.jars) ? d.jars.map(function (p) { return p.j; }) : [];
+  return ids.filter(function (id) { return own(jars(), id); }).map(function (id) { return jarName(jars()[id].n); });
+}
+function jarsText(x) { var l = jarNames(x); return l.length ? (x.k === 'pump' ? ' → ' : ' from ') + l.join(' + ') : ''; }
+// left: in this phone's unit, null when a pump in it has no amount. state: empty, good, bad or used (all poured out, not washed).
+// skip: leave one entry out (the one being edited).
+function jarInfo(id, skip) {
+  var j = own(jars(), id); if (!j) return null;
+  var ins = entries('pump').filter(function (x) { return x.d && x.d.jar === id && x.d.fill === j.f && x.id !== skip && !pumpGoing(x); });
+  var i = { id: id, n: j.n, name: jarName(j.n), left: 0, state: 'empty', ins: ins, outs: [] };
+  if (!ins.length) return i;
+  ins.forEach(function (x) { if (x.d.l == null && x.d.r == null) i.left = null; else if (i.left != null) i.left += amtIn((x.d.l || 0) + (x.d.r || 0), x.d.unit); });
+  entries('bottle').forEach(function (x) {
+    if (x.id === skip || !x.d || !Array.isArray(x.d.jars)) return;
+    x.d.jars.forEach(function (p) { if (p.j !== id || p.f !== j.f) return; i.outs.push(x); if (i.left != null) i.left -= amtIn(p.a, x.d.unit); });
+  });
+  if (i.left != null) i.left = Math.max(0, i.left);
+  i.from = ins[0].at; i.by = i.from + jarDays() * DAY;
+  i.state = i.left != null && i.left < (unit() === 'oz' ? 0.05 : 1.5) ? 'used' : Date.now() >= i.by ? 'bad' : 'good';
+  return i;
+}
+function jarList(skip) {
+  return Object.keys(jars()).map(function (id) { return jarInfo(id, skip); }).sort(function (a, b) { return String(a.n).localeCompare(String(b.n), undefined, { numeric: true }); });
+}
+// The ones to use, oldest milk first.
+function jarOrder(l) { return l.filter(function (i) { return i.state === 'good'; }).sort(function (a, b) { return a.by - b.by; }); }
+function jarAmt(i) { return i.left == null ? 'amount not logged' : amt(i.left, unit()); }
+function span(ms) { var h = Math.floor(ms / HOUR); return h >= 24 ? Math.floor(h / 24) + 'd ' + h % 24 + 'h' : short(ms); }
+function jarStatus(i) {
+  if (i.state === 'empty') return 'Empty and clean';
+  if (i.state === 'used') return 'Used up. Needs washing';
+  if (i.state === 'bad') return jarAmt(i) + ' · went bad ' + span(Date.now() - i.by) + ' ago (' + whenText(i.by) + ')';
+  return jarAmt(i) + ' · good for ' + span(i.by - Date.now()) + ' (until ' + soon(i.by) + ')';
+}
+function jarRows(l, bad) {
+  return '<ul class="meds">' + l.map(function (i) {
+    return '<li><button type="button" class="mi" data-act="jar-open" data-id="' + esc(i.id) + '"><b>' + esc(i.name) + (i.first ? ' · use first' : '') + '</b>' +
+      '<small data-jarst="' + esc(i.id) + '">' + esc(jarStatus(i)) + '</small></button>' +
+      (bad || i.state === 'used' ? '<button type="button" class="btn small' + (bad ? ' primary' : '') + '" data-act="jar-wash" data-id="' + esc(i.id) + '" aria-label="' + esc(i.name) + ' washed">✓ Washed</button>' : '') + '</li>';
+  }).join('') + '</ul>';
+}
+function jarsBad() {
+  var l = jarList().filter(function (i) { return i.state === 'bad'; });
+  return l.length ? '<section class="card medsdue" id="jarsbad"><div class="cardhead"><h2>🫙 Toss this milk</h2></div>' + jarRows(l, true) + '</section>' : '';
+}
+function jarsCard() {
+  var all = jarList(); if (!all.length) return '';
+  var l = all.filter(function (i) { return i.state !== 'bad'; }), o = jarOrder(l), open = !!ui().jarsOpen;
+  if (o[0]) o[0].first = o.length > 1;
+  return '<section class="card medsfold" id="jars"><button type="button" class="mfold" data-act="jars-fold" aria-expanded="' + open + '"><b>🫙 Milk</b>' +
+    '<span>' + (open ? '' : o[0] ? 'Use ' + esc(o[0].name) + ' first' : 'None in the fridge') + '</span><i aria-hidden="true">' + (open ? '▴' : '▾') + '</i></button>' +
+    (open ? jarRows(l) + '<button type="button" class="btn small wide" data-act="jars-setup">Edit containers</button>' : '') + '</section>';
+}
+var jarSig = '';
+function jarTick() {
+  if (!S || !me() || !$('#view')) return;
+  var l = jarList(), sig = l.map(function (i) { return i.id + i.state; }).join();
+  if (sig !== jarSig) { jarSig = sig; if (l.length) render({}); return; }
+  l.forEach(function (i) { $$('[data-jarst="' + i.id + '"]').forEach(function (el) { el.textContent = jarStatus(i); }); });
+}
+function setFill(id, f) {
+  if (!D) { toast('Still loading. Try again in a moment.'); return false; }
+  D.change(function (s) { normalize(s); if (s.lo.jars && s.lo.jars[id]) s.lo.jars[id].f = f; });
+  render({}); return true;
+}
+function jarWash(id) {
+  var j = own(jars(), id); if (!j) return;
+  var old = j.f, name = jarName(j.n);
+  if (setFill(id, newId())) toast(name + ' is empty and clean.', function () { setFill(id, old); });
+}
+function openJar(id) {
+  var i = jarInfo(id); if (!i) return;
+  var log = i.ins.concat(i.outs).sort(function (a, b) { return a.at - b.at; });
+  var d = dialog('<div class="in">' + head('🫙 ' + esc(i.name)) + '<p style="margin-bottom:12px"><b>' + esc(jarStatus(i)) + '</b></p>' +
+    (i.from ? '<p class="hint" style="margin-bottom:12px">Oldest milk: ' + esc(whenText(i.from)) + '. The whole container counts from then.</p>' : '') +
+    (log.length ? '<ul class="tl">' + log.map(function (x) {
+      var p = x.k === 'bottle' && x.d.jars.filter(function (q) { return q.j === id; })[0];
+      return '<li style="padding:8px 12px">' + esc(whenText(x.at)) + ' · ' + (p ? 'took out ' + esc(amt(p.a, x.d.unit)) : x.d.l == null && x.d.r == null ? 'added milk (amount not logged)' : 'added ' + esc(amt((x.d.l || 0) + (x.d.r || 0), x.d.unit))) + '</li>';
+    }).join('') + '</ul>' : '<p class="hint">Pick it when you log a pump, and it shows up here.</p>') +
+    '<div class="dlgbtns">' + (log.length ? '<button type="button" class="btn primary" data-wash>✓ Emptied and washed</button>' : '') + '<button type="button" class="btn" data-close>Close</button></div></div>');
+  var w = $('[data-wash]', d); if (w) w.addEventListener('click', function () { d.close(); jarWash(id); });
+}
+// Names, adding, removing, and how long milk keeps. done: called after saving (the pump form redraws its choices).
+function openJars(done) {
+  var cur = jarList(), rows = cur.length ? cur.map(function (i) { return { id: i.id, n: i.n }; }) : [1, 2, 3, 4].map(function (n) { return { id: newId(), n: String(n) }; });
+  var line = function (r) { return '<div class="jarrow" data-jid="' + esc(r.id) + '"><input type="text" maxlength="20" value="' + esc(r.n) + '" aria-label="Container label"><button type="button" class="icon-btn" data-rm aria-label="Remove">✕</button></div>'; };
+  var d = dialog('<form novalidate autocomplete="off">' + head('🫙 Milk containers') +
+    '<p class="hint" style="margin-bottom:12px">Use the labels on your containers.</p><div data-list>' + rows.map(line).join('') + '</div>' +
+    '<button type="button" class="btn small wide" data-add style="margin-bottom:16px">＋ Add a container</button>' +
+    '<label class="fld"><span>Milk keeps in the fridge for (days)</span><input type="number" inputmode="decimal" min="1" max="8" step="any" name="days" value="' + jarDays() + '"></label>' +
+    '<p class="hint">4 days is the CDC’s advice for fresh milk at 40°F (4°C) or colder, for healthy full-term babies. Use your care team’s number if they gave you one.</p>' +
+    '<div class="dlgbtns"><button type="submit" class="btn primary">Save</button></div><p class="err" role="alert"></p></form>');
+  var f = $('form', d), list = $('[data-list]', d);
+  d.addEventListener('click', function (ev) {
+    var rm = ev.target.closest('[data-rm]');
+    if (rm) rm.parentNode.remove();
+    else if (ev.target.closest('[data-add]')) {
+      var top = $$('input', list).reduce(function (m, el) { return Math.max(m, /^\d+$/.test(tidy(el.value)) ? +tidy(el.value) : 0); }, 0);
+      list.insertAdjacentHTML('beforeend', line({ id: newId(), n: String(top + 1) }));
+    }
+  });
+  f.addEventListener('submit', function (ev) {
+    ev.preventDefault();
+    var err = $('.err', f), days = num(f.days.value), seen = {}, bad = '', l = $$('.jarrow', list).map(function (el) {
+      var n = tidy($('input', el).value).slice(0, 20), k = n.toLowerCase();
+      if (!n) bad = 'Give every container a label.'; else if (own(seen, k)) bad = 'Two containers are labeled ' + n + '.'; seen[k] = 1;
+      return { id: el.getAttribute('data-jid'), n: n };
+    });
+    if (l.length > 30) bad = 'Up to 30 containers.';
+    if (!(days >= 1 && days <= 8)) bad = 'Pick 1 to 8 days.';
+    if (bad) { err.textContent = bad; return; }
+    var gone2 = cur.filter(function (i) { return !l.some(function (r) { return r.id === i.id; }); }), full = gone2.filter(function (i) { return i.state === 'good' || i.state === 'bad'; });
+    if (full.length && !confirm('There’s still milk logged in ' + full.map(function (i) { return i.name; }).join(', ') + '. Remove anyway?')) return;
+    if (!D) { err.textContent = 'Still loading. Try again in a moment.'; return; }
+    D.change(function (s) {
+      normalize(s); if (!s.lo.jars || typeof s.lo.jars !== 'object') s.lo.jars = {};
+      gone2.forEach(function (i) { delete s.lo.jars[i.id]; });
+      l.forEach(function (r) { if (s.lo.jars[r.id]) s.lo.jars[r.id].n = r.n; else s.lo.jars[r.id] = { n: r.n, f: newId() }; });
+      if (days === 4) delete s.lo.jarDays; else s.lo.jarDays = days;
+    });
+    render({}); d.close(); toast('Saved.'); if (done) done();
+  });
+}
+// The container choices in the pump and bottle forms. A new bottle picks for you, oldest milk first and as many containers
+// as the amount needs, until you tap a choice.
+function jarBoxes(d, f, x) {
+  var dd = (x && x.d) || {}, pb = $('[data-jars=pump]', f), bb = $('[data-jars=bottle]', f), u = unit();
+  var pick = dd.jar || '', picks = (Array.isArray(dd.jars) ? dd.jars : []).map(function (p) { return p.j; }), auto = !x, skip = x && x.id;
+  bb.innerHTML = '<div data-jb></div><label class="fld" data-pour><span>Poured (' + u + ') <span class="pl-opt">(only if it’s not what baby drank)</span></span><input type="number" inputmode="decimal" min="0" step="any" name="pour" value="' + (dd.pour != null ? round(amtIn(dd.pour, dd.unit), 1) : '') + '"></label>';
+  pb.innerHTML = '<div data-jp></div><label class="chk" data-washed hidden><input type="checkbox" name="washed"><b>I washed it first</b></label>';
+  function chip(i, on) {
+    return '<button type="button" class="chip" data-jar="' + esc(i.id) + '" aria-pressed="' + on + '"><b>' + esc(i.name) + '</b><small>' +
+      esc(i.state === 'empty' ? 'empty' : i.state === 'used' ? 'used up' : (i.left == null ? 'has milk' : amt(i.left, u)) + ' · ' + (i.state === 'bad' ? 'gone bad' : span(i.by - Date.now()) + ' left')) + '</small></button>';
+  }
+  function poured() { return num(f.pour.value) || num(f.amt.value) || 0; }
+  function chosen() { return jarList(skip).filter(function (i) { return picks.indexOf(i.id) >= 0; }).sort(function (a, b) { return (a.by || 0) - (b.by || 0); }); }
+  // how much comes out of each: the oldest is emptied first, the last one covers the rest
+  function split(l, total) {
+    var rest = total;
+    return l.map(function (i, n) { var a = n === l.length - 1 || i.left == null ? rest : Math.min(rest, i.left); rest = Math.max(0, rest - a); return { i: i, a: round(a, 2) }; }).filter(function (p) { return p.a > 0; });
+  }
+  function draw() {
+    var l = jarList(skip), h = '', w = $('[data-washed]', pb), i = l.filter(function (y) { return y.id === pick; })[0], old = x && pick === dd.jar;
+    if (!l.length) {
+      h = '<button type="button" class="btn wide" data-jarsetup style="margin-bottom:16px">🫙 Track which container it goes in</button>'; w.hidden = true;
+    } else {
+      h = '<div class="jars" style="margin-bottom:16px"><span class="lbl">Which container did it go in?</span><div class="chips">' + l.map(function (y) { return chip(y, y.id === pick); }).join('') + '</div>';
+      w.hidden = !i || old || (i.state !== 'bad' && i.state !== 'used'); if (w.hidden) f.washed.checked = false;
+      if (i && i.state !== 'empty' && !old && !f.washed.checked) h += '<p class="hint" style="margin-top:8px">' + (i.state === 'bad' ? 'The milk in it has gone bad. Wash it first, or pick another.' :
+        i.state === 'used' ? 'It hasn’t been marked as washed, so new milk counts from ' + esc(whenText(i.from)) + '.' :
+        'Chill the new milk before adding it. All of it will count from ' + esc(whenText(i.from)) + ' and be good until ' + esc(soon(i.by)) + '.') + '</p>';
+      h += '</div>';
+    }
+    $('[data-jp]', pb).innerHTML = h;
+    // bottle
+    var o = jarOrder(l), total = poured();
+    if (auto) { var sum = 0; picks = []; o.some(function (y) { picks.push(y.id); sum += y.left == null ? 1e9 : y.left; return sum >= total - 0.01; }); }
+    var show = o.concat(l.filter(function (y) { return y.state === 'bad' || y.state === 'used' || (y.state === 'empty' && picks.indexOf(y.id) >= 0); }));
+    bb.hidden = radio(f, 'milk') !== 'breast' || !show.length;
+    var c = chosen(), sp = split(c, total), have = c.reduce(function (n, y) { return n + (y.left == null ? 1e9 : y.left); }, 0), t = '';
+    if (c.some(function (y) { return y.state === 'bad'; })) t = '<b>The milk in ' + esc(c.filter(function (y) { return y.state === 'bad'; }).map(function (y) { return y.name; }).join(', ')) + ' has gone bad.</b> ';
+    if (sp.length > 1) t += 'Take ' + sp.map(function (p) { return esc(amt(p.a, u)) + ' from ' + esc(p.i.name); }).join(', then ') + '. ';
+    else if (auto && c.length) t += esc(c[0].name) + ' has the oldest milk, so use it first. ';
+    if (c.length && total > have + 0.05) t += 'That’s more than what’s logged in ' + (c.length > 1 ? 'them' : 'it') + ' (' + esc(amt(have, u)) + ').';
+    if (!c.length) t = 'Nothing picked: this won’t be taken out of a container.';
+    $('[data-jb]', bb).innerHTML = '<div class="jars" style="margin-bottom:16px"><span class="lbl">From which container?</span><div class="chips">' +
+      show.map(function (y) { return chip(y, picks.indexOf(y.id) >= 0); }).join('') + '</div><p class="hint" style="margin-top:8px" data-jarhint>' + t + '</p></div>';
+    $('[data-pour]', bb).hidden = !c.length;
+  }
+  d.addEventListener('click', function (ev) {
+    if (ev.target.closest('[data-jarsetup]')) { openJars(draw); return; }
+    var b = ev.target.closest('[data-jar]'); if (!b) return;
+    var id = b.getAttribute('data-jar');
+    if (pb.contains(b)) pick = pick === id ? '' : id;
+    else { auto = false; picks = picks.indexOf(id) >= 0 ? picks.filter(function (p) { return p !== id; }) : picks.concat(id); }
+    draw();
+  });
+  f.addEventListener('input', function (ev) { if (ev.target === f.amt || ev.target === f.pour) draw(); });
+  f.addEventListener('change', function (ev) { if (ev.target.name === 'milk' || ev.target.name === 'washed') draw(); });
+  draw();
+  return {
+    draw: draw,
+    pump: function (y) {                                       // adds the container to a pump entry's data, or says what's wrong
+      if (!pick) return '';
+      if (x && pick === dd.jar) { y.jar = dd.jar; y.fill = dd.fill; return ''; }          // unchanged, even if washed or removed since
+      var i = jarInfo(pick, skip); if (!i) return 'That container was removed. Pick another.';
+      if (f.washed.checked) { if (!setFill(pick, newId())) return 'Still loading. Try again in a moment.'; }
+      else if (i.state === 'bad') return 'The milk in ' + i.name + ' has gone bad. Wash it first, or pick another.';
+      y.jar = pick; y.fill = jars()[pick].f; return '';
+    },
+    bottle: function (y) {
+      if (y.milk !== 'breast') return;
+      var total = poured(), old = Array.isArray(dd.jars) ? dd.jars : [], pour = num(f.pour.value);
+      var was = dd.pour != null ? dd.pour : dd.amt;
+      if (x && old.length && old.map(function (p) { return p.j; }).sort().join() === picks.slice().sort().join() && Math.abs(amtIn(was, dd.unit) - total) < 0.06) {
+        y.jars = old.map(function (p) { return { j: p.j, f: p.f, a: round(amtIn(p.a, dd.unit), 2) }; });
+      } else {
+        var l = split(chosen(), total).map(function (p) { var o = old.filter(function (q) { return q.j === p.i.id; })[0]; return { j: p.i.id, f: o ? o.f : jars()[p.i.id].f, a: p.a }; });
+        if (l.length) y.jars = l;
+      }
+      if (y.jars && pour && pour !== y.amt) y.pour = pour;
+    }
+  };
 }
 /* Repeating medicines: shared settings in lo.meds[id] = {n, dose, every (h), need 1 = required, remind 1, for, fn, start, next}.
    for: absent = the baby, 'mom' = Mother, 'other' (fn = their name). A dose is a 'med' entry with d.m = id (and the same d.for/d.fn).
@@ -2666,10 +2888,10 @@ function exportCsvs() {
     }
     files.push(['daily_totals.csv', csv(['date', 'feeds', 'bottles', 'bottle_' + u, 'breastfeeding_minutes', 'pumped_' + u, 'wet_diapers', 'dirty_diapers', 'sleep_hours', 'tummy_minutes', 'solid_meals', 'baths', 'potty', 'accidents'], rows)]);
   }
-  add('feeds.csv', ['feed', 'bottle', 'pump'], ['start', 'end', 'minutes', 'type', 'left_minutes', 'right_minutes', 'ended_on', 'bottle_' + u, 'milk', 'pumped_left_' + u, 'pumped_right_' + u, 'logged_by'], function (x) {
+  add('feeds.csv', ['feed', 'bottle', 'pump'], ['start', 'end', 'minutes', 'type', 'left_minutes', 'right_minutes', 'ended_on', 'bottle_' + u, 'milk', 'pumped_left_' + u, 'pumped_right_' + u, 'container', 'logged_by'], function (x) {
     var d = x.d || {}, s = x.k === 'feed' ? feedSecs(x) : null;
     return [xTime(x.at), xTime(x.end), xMins(x), x.k === 'feed' ? 'breast' : x.k, s ? round(s.l / 60, 1) : '', s ? round(s.r / 60, 1) : '', d.last === 'L' ? 'left' : d.last === 'R' ? 'right' : '',
-      x.k === 'bottle' ? xAmt(d.amt, d.unit) : '', x.k === 'bottle' ? d.milk === 'formula' ? 'formula' : 'breast milk' : '', x.k === 'pump' ? xAmt(d.l, d.unit) : '', x.k === 'pump' ? xAmt(d.r, d.unit) : '', xWho(x)];
+      x.k === 'bottle' ? xAmt(d.amt, d.unit) : '', x.k === 'bottle' ? d.milk === 'formula' ? 'formula' : 'breast milk' : '', x.k === 'pump' ? xAmt(d.l, d.unit) : '', x.k === 'pump' ? xAmt(d.r, d.unit) : '', jarNames(x).join('; '), xWho(x)];
   });
   add('diapers.csv', 'diaper', ['time', 'wet', 'dirty', 'note', 'logged_by'], function (x) { return [xTime(x.at), yes(x.d.wet), yes(x.d.dirty), x.d.note || '', xWho(x)]; });
   add('sleep.csv', 'sleep', ['start', 'end', 'minutes', 'logged_by'], function (x) { return [xTime(x.at), xTime(x.end), xMins(x), xWho(x)]; });
@@ -2769,6 +2991,7 @@ function openMenu() {
     (born() ? '<button type="button" class="btn" data-m="doctor"><span>🩺 For the doctor<small>A short summary for a checkup</small></span></button>' : '') +
     '<button type="button" class="btn" data-m="export"><span>📤 Export everything<small>Spreadsheets (CSV) or JSON</small></span></button>' +
     (born() ? '<button type="button" class="btn" data-m="remind"><span>⏰ Feed reminders<small>' + esc(remind().on ? remindText() : 'Alerts when it’s time to feed, day or night') + '</small></span></button>' : '') +
+    (m === 'baby' ? '<button type="button" class="btn" data-m="jars"><span>🫙 Milk containers<small>Which to use first, and when milk goes bad</small></span></button>' : '') +
     (babyName() ? '<button type="button" class="btn" data-m="names"><span>💚 Baby Names<small>Your shortlist and the names you both liked</small></span></button>' : '') +
     '<button type="button" class="btn" data-m="settings"><span>⚙️ Settings<small>Due date, name, hospital number, units</small></span></button>' +
     '<button type="button" class="btn" data-m="share"><span>🔗 Share the link<small>For ' + esc(who(other())) + ', or a grandparent or sitter who helps log</small></span></button>' +
@@ -2786,6 +3009,7 @@ function openMenu() {
     var k = b.getAttribute('data-m');
     d.close();
     if (k === 'remind') openRemind();
+    else if (k === 'jars') openJars();
     else if (k === 'ai') openAI(); else if (k === 'doctor') openDoctor(); else if (k === 'export') openExport(); else if (k === 'settings') openSettings(); else if (k === 'share') shareLink();
     else if (k === 'born') openBorn();
     else if (k === 'switch') { setPref('me', other()); render({}); toast('Now logging as ' + who(me()) + '.'); }
@@ -2876,6 +3100,10 @@ $app.addEventListener('click', function (ev) {
     case 'nap': openNap(); break;
     case 'tummy-done': tummyDone(); break;
     case 'meds-fold': setUi('medsOpen', ui().medsOpen ? undefined : true); render({}); break;
+    case 'jars-fold': setUi('jarsOpen', ui().jarsOpen ? undefined : true); render({}); break;
+    case 'jars-setup': openJars(); break;
+    case 'jar-open': openJar(b.getAttribute('data-id')); break;
+    case 'jar-wash': jarWash(b.getAttribute('data-id')); break;
     case 'goals': openGoals(); break;
     case 'med-add': openPlan(); break;
     case 'med-open': case 'med-take': openTake(b.getAttribute('data-id')); break;
@@ -2892,7 +3120,7 @@ setInterval(function () { if (document.visibilityState === 'visible') sync(); },
 // for tests
 window.__lo = { entries: function () { return JSON.parse(JSON.stringify(E)); }, state: function () { return S && JSON.parse(JSON.stringify(S)); },
   pattern: pattern, totals: totals, aiPrompt: function (k, kinds, days) { return aiPrompt(ASKS[k], kinds || ASKS[k].kinds, days || ASKS[k].days); },
-  autoGoals: autoGoals, nextFeed: nextFeed, doctorText: doctorText, exportJson: exportJson, exportCsvs: exportCsvs, put: put, remove: remove, percentile: percentile, napGuess: napGuess, foodsTried: foodsTried, alarm: function () { return { on: NA.on, ringing: NA.ringing, at: alarmAt() }; }, sync: sync, queue: function () { return queue(); } };
+  autoGoals: autoGoals, nextFeed: nextFeed, doctorText: doctorText, exportJson: exportJson, exportCsvs: exportCsvs, jarInfo: jarInfo, put: put, remove: remove, percentile: percentile, napGuess: napGuess, foodsTried: foodsTried, alarm: function () { return { on: NA.on, ringing: NA.ringing, at: alarmAt() }; }, sync: sync, queue: function () { return queue(); } };
 route();
 })();
 </script>

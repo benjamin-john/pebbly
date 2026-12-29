@@ -223,6 +223,10 @@ the link (choice kept in `pebbly_play_view`) and who has joined so far, updated 
   `pebbly_little_ui`). A running one is a `pump` entry with no `end` and `d.mas`/`d.exp` in seconds (a pump entry with no end but no `d.exp` is
   just one logged without minutes); both phones show it, only the phone that started it (`pumpT`) plays the short switch tone and the long
   done tone. At the end it's logged by itself and asks how much (optional). Test: `tests/littleones_pump_test.js`.
+  Milk containers (`jarInfo`, `jarBoxes`, `openJars`; no SQL): shared `lo.jars[id]` {n label, f fill id}, `lo.jarDays` (4 if unset). Contents are
+  always worked out from the log: a pump has `d.jar` + `d.fill`, a bottle `d.jars` [{j, f, a}] (`d.pour` if more was poured than drunk). Washing just
+  sets a new fill id, so older entries stop counting. Age = the oldest pump's start in this fill. New bottles preselect the oldest good milk, adding containers
+  until the amount is covered; bad milk is never suggested and shows in a red card at the top of Today. Test: `tests/littleones_jars_test.js`.
   Repeating medicines (Medicine → Set up a repeating medicine; `openPlan`, `openTake`, `medInfo`; `20261223200000_little_ones_medicine.sql`): shared
   `lo.meds[id]` {n, dose, every h, need, remind, for, fn, start, next}. A dose is a `med` entry with `d.m` = id. `for`: absent = the baby, 'mom'
   ("Mother"), 'other' + `fn`; shown on every medicine in the log. Due = last dose + every, never before `next` (Skip this dose). Overdue required ones are in a
