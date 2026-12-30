@@ -21,6 +21,7 @@
   --good:#23704A; --good-t:#DCEFE3; --bad:#B8362F; --bad-t:#F8E1DF; --warn-t:#FBF0CC; --warn-line:#E5CB6B;
   --feed:#C06A1B; --feed-t:#FBEBDC; --diaper:#2A64A0; --diaper-t:#E1EDF8; --sleep:#6A4FB0; --sleep-t:#ECE6F8;
   --c-sleep:#6A4FB0; --c-feed:#C06A1B; --c-wet:#2A64A0; --c-dirty:#9A6412; --c-grid:#E6ECE9; --c-pct:#A9B7B1; --c-mid:#6F7F79;
+  --gap-g:#2E9E62; --gap-o:#E08A1E; --gap-r:#CF3F37; --gap-gt:#DCEFE3; --gap-ot:#FCE9CF; --gap-rt:#F8E1DF; --gap-gi:#1D603D; --gap-oi:#85490A; --gap-ri:#9C2B25;
   --head:"Bricolage Grotesque","Trebuchet MS",system-ui,sans-serif;
   --body:"Figtree",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
 }
@@ -29,13 +30,15 @@
     --brand:#6CC4A4; --brand-ink:#0F1F19; --brand-t:#1F3A31;
     --good:#6CC48F; --good-t:#1C3326; --bad:#F07A75; --bad-t:#3A2120; --warn-t:#3A3218; --warn-line:#6B5A22;
     --feed:#F0A868; --feed-t:#3A2A1C; --diaper:#8DBDF0; --diaper-t:#1E2C3D; --sleep:#B9A4F0; --sleep-t:#2A2440;
-    --c-sleep:#9A82E6; --c-feed:#D07A2E; --c-wet:#4A94DC; --c-dirty:#C08A3A; --c-grid:#27312D; --c-pct:#4A5853; --c-mid:#8A9A94; color-scheme:dark; }
+    --c-sleep:#9A82E6; --c-feed:#D07A2E; --c-wet:#4A94DC; --c-dirty:#C08A3A; --c-grid:#27312D; --c-pct:#4A5853; --c-mid:#8A9A94;
+    --gap-gt:#1C3326; --gap-ot:#3D2B14; --gap-rt:#3A2120; --gap-gi:#7FD6A2; --gap-oi:#F3B266; --gap-ri:#F59A95; color-scheme:dark; }
 }
 :root[data-theme=dark]{--bg:#141A18; --surface:#1D2522; --ink:#E3EBE8; --muted:#9AABA5; --line:#2C3833; --field:#3E4C46;
     --brand:#6CC4A4; --brand-ink:#0F1F19; --brand-t:#1F3A31;
     --good:#6CC48F; --good-t:#1C3326; --bad:#F07A75; --bad-t:#3A2120; --warn-t:#3A3218; --warn-line:#6B5A22;
     --feed:#F0A868; --feed-t:#3A2A1C; --diaper:#8DBDF0; --diaper-t:#1E2C3D; --sleep:#B9A4F0; --sleep-t:#2A2440;
-    --c-sleep:#9A82E6; --c-feed:#D07A2E; --c-wet:#4A94DC; --c-dirty:#C08A3A; --c-grid:#27312D; --c-pct:#4A5853; --c-mid:#8A9A94; color-scheme:dark; }
+    --c-sleep:#9A82E6; --c-feed:#D07A2E; --c-wet:#4A94DC; --c-dirty:#C08A3A; --c-grid:#27312D; --c-pct:#4A5853; --c-mid:#8A9A94;
+    --gap-gt:#1C3326; --gap-ot:#3D2B14; --gap-rt:#3A2120; --gap-gi:#7FD6A2; --gap-oi:#F3B266; --gap-ri:#F59A95; color-scheme:dark; }
 :root[data-theme=light]{color-scheme:light;}
 *{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%;overflow-x:hidden}
@@ -241,6 +244,18 @@ legend{font-weight:600;font-size:15px;margin-bottom:6px;padding:0}
 .tl .i{flex:none;font-size:20px;width:26px;text-align:center}
 .tl .x{flex:1;min-width:0;overflow-wrap:anywhere}
 .tl .w{flex:none;font-size:12px;color:var(--muted)}
+.gap-g{--gc:var(--gap-g);--gt:var(--gap-gt);--gi:var(--gap-gi)}
+.gap-o{--gc:var(--gap-o);--gt:var(--gap-ot);--gi:var(--gap-oi)}
+.gap-r{--gc:var(--gap-r);--gt:var(--gap-rt);--gi:var(--gap-ri)}
+.tl li[class^=gap-]{position:relative}
+.tl li[class^=gap-]::before{content:"";position:absolute;left:0;top:0;bottom:-1px;width:7px;background:var(--gc);pointer-events:none}
+.tl li.gapstart::before{top:3px;border-radius:4px 4px 0 0}
+.gaps .tl button{padding-left:18px}
+.gappill{flex:none;background:var(--gt);color:var(--gi);font-weight:700;font-size:13px;border-radius:99px;padding:4px 9px;white-space:nowrap}
+.gapkey{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px;color:var(--muted);margin:0 4px 10px}
+.gapkey i{display:inline-block;width:11px;height:11px;border-radius:3px;background:var(--gc);margin-right:5px;vertical-align:-1px}
+.gapsum{padding:0 14px 12px;font-size:14px;color:var(--muted)}
+.gapsum b{color:var(--ink)}
 .tl .empty{padding:14px;color:var(--muted)}
 .sec{margin:0 0 18px}
 .sec>h2{font-size:13px;font-family:var(--body);font-weight:700;text-transform:uppercase;letter-spacing:.07em;color:var(--muted);margin:0 0 8px 4px}
@@ -724,11 +739,15 @@ function describe(x) {
   return x.k;
 }
 function timeRange(x) { return typeof x.end === 'number' && x.end - x.at >= MIN && TIMED.indexOf(x.k) >= 0 ? fmtTime(x.at) + '–' + fmtTime(x.end) : fmtTime(x.at); }
+// opts.gap {ms, lvl}: a feed's time since the one before (its pill takes the name's place); opts.lvl: the bar's color.
 function row(x, opts) {
-  return '<li><button type="button" data-act="entry" data-id="' + esc(x.id) + '"><span class="t">' + esc(fmtTime(x.at)) + '</span>' +
+  var g = opts && opts.gap, lvl = opts && opts.lvl, name = x.by && S.p.b && (!opts || !opts.noWho) ? esc(who(x.by)) : '', sub = [];
+  if (typeof x.end === 'number' && x.end - x.at >= MIN && TIMED.indexOf(x.k) >= 0) sub.push('until ' + esc(fmtTime(x.end)));
+  if (g && name) sub.push(name);
+  return '<li' + (lvl ? ' class="gap-' + lvl + (g ? ' gapstart' : '') + '"' : '') + '><button type="button" data-act="entry" data-id="' + esc(x.id) + '"><span class="t">' + esc(fmtTime(x.at)) + '</span>' +
     '<span class="i" aria-hidden="true">' + (ICON[x.k] || '•') + '</span><span class="x">' + esc(describe(x)) +
-    (typeof x.end === 'number' && x.end - x.at >= MIN && TIMED.indexOf(x.k) >= 0 ? '<br><small class="hint">until ' + esc(fmtTime(x.end)) + '</small>' : '') + '</span>' +
-    (x.by && S.p.b && (!opts || !opts.noWho) ? '<span class="w">' + esc(who(x.by)) + '</span>' : '') + '</button></li>';
+    (sub.length ? '<br><small class="hint">' + sub.join(' · ') + '</small>' : '') + '</span>' +
+    (g ? '<span class="gappill" title="Since the feed before">' + short(g.ms) + '</span>' : name ? '<span class="w">' + name + '</span>' : '') + '</button></li>';
 }
 
 /* ------------------------------------------------------------------ numbers */
@@ -1497,6 +1516,27 @@ function extrasLine(t) {
 var KINDS = [['feed', 'Breastfeeding'], ['bottle', 'Bottles'], ['pump', 'Pumping'], ['diaper', 'Diapers'], ['sleep', 'Sleep'], ['med', 'Medicine'], ['temp', 'Temperature'],
   ['growth', 'Growth'], ['solids', 'Solids'], ['tummy', 'Tummy time'], ['bath', 'Baths'], ['potty', 'Potty'], ['first', 'Firsts'], ['note', 'Notes']];
 var filterOpen = false;
+// Time between feeds, start to start, breast and bottle alike: green up to the "How often" setting + 30 min, orange up to
+// + 90 min, then red. 24 hours or more is taken as not logged, and left out.
+function feedGaps() {
+  var l = entries(['feed', 'bottle']), by = {}, ms = every() * HOUR;
+  l.forEach(function (x, i) {
+    var g = i ? x.at - l[i - 1].at : DAY;
+    if (g < DAY) by[x.id] = { ms: g, lvl: g <= ms + 30 * MIN ? 'g' : g <= ms + 90 * MIN ? 'o' : 'r' };
+  });
+  return { by: by,
+    // what a row shows: a feed its own gap, anything else the color of the wait it happened in (none after the latest feed)
+    row: function (x) {
+      if (x.k === 'feed' || x.k === 'bottle') return by[x.id] ? { gap: by[x.id], lvl: by[x.id].lvl } : null;
+      for (var i = 0; i < l.length; i++) if (l[i].at > x.at) return by[l[i].id] ? { lvl: by[l[i].id].lvl } : null;
+      return null;
+    },
+    day: function (from) {                                     // average and longest of the waits that ended this day
+      var g = l.filter(function (x) { return x.at >= from && x.at < from + DAY && by[x.id]; }).map(function (x) { return by[x.id].ms; });
+      return g.length ? '<div class="gapsum">Between feeds: average <b>' + short(g.reduce(function (a, b) { return a + b; }, 0) / g.length) + '</b> · longest <b>' + short(Math.max.apply(null, g)) + '</b></div>' : '';
+    },
+    key: Object.keys(by).length ? '<div class="gapkey" aria-label="Time between feeds"><span class="gap-g"><i></i>up to ' + short(ms + 30 * MIN) + '</span><span class="gap-o"><i></i>up to ' + short(ms + 90 * MIN) + '</span><span class="gap-r"><i></i>longer</span></div>' : '' };
+}
 function histHide() { var l = ui().histHide; return Array.isArray(l) ? l : []; }
 function filterCard() {
   var off = histHide(), on = KINDS.filter(function (k) { return off.indexOf(k[0]) < 0; });
@@ -1538,13 +1578,16 @@ function viewHistory() {
   var was = {}, off = histHide(), shown = 0;
   $$('details.day[data-day]').forEach(function (el) { was[el.getAttribute('data-day')] = el.open; });
   h += '<section class="sec"><h2>Every entry</h2>' + filterCard();
+  var gaps = off.indexOf('feed') < 0 || off.indexOf('bottle') < 0 ? feedGaps() : null;      // no feeds showing: no bars
+  if (gaps) h += gaps.key;
   rows.forEach(function (t) {
     var l = entries(null, t.day, t.day + DAY).filter(function (x) { return LABOR.indexOf(x.k) < 0 && off.indexOf(x.k) < 0; }).reverse();
     if (off.length && !l.length) return;                     // filtered: only the days that have some
     var open = own(was, String(t.day)); if (open === undefined) open = !shown;
     shown++;
-    h += '<details class="day" data-day="' + t.day + '"' + (open ? ' open' : '') + '><summary><span>' + esc(dayLabel(t.day)) + '</span><span class="hint">' + plural(l.length, 'entry', 'entries') + '</span></summary>' +
-      (l.length ? '<ul class="tl">' + l.map(function (x) { return row(x); }).join('') + '</ul>' : '<p class="hint" style="padding:0 14px 12px">Nothing logged.</p>') + '</details>';
+    h += '<details class="day' + (gaps ? ' gaps' : '') + '" data-day="' + t.day + '"' + (open ? ' open' : '') + '><summary><span>' + esc(dayLabel(t.day)) + '</span><span class="hint">' + plural(l.length, 'entry', 'entries') + '</span></summary>' +
+      (gaps ? gaps.day(t.day) : '') +
+      (l.length ? '<ul class="tl">' + l.map(function (x) { return row(x, gaps && gaps.row(x)); }).join('') + '</ul>' : '<p class="hint" style="padding:0 14px 12px">Nothing logged.</p>') + '</details>';
   });
   if (!shown) h += '<p class="hint" style="margin-left:4px">' + (off.length >= KINDS.length ? 'Check at least one type in the filter.' : 'None of these in the last ' + n + ' days.') + '</p>';
   h += '</section>';
