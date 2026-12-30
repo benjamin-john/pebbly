@@ -229,6 +229,8 @@ the link (choice kept in `pebbly_play_view`) and who has joined so far, updated 
   always worked out from the log: a pump has `d.jar` + `d.fill`, a bottle `d.jars` [{j, f, a}] (`d.pour` if more was poured than drunk). Washing just
   sets a new fill id, so older entries stop counting. Age = the oldest pump's start in this fill. New bottles preselect the oldest good milk, adding containers
   until the amount is covered; bad milk is never suggested and shows in a red card at the top of Today. Test: `tests/littleones_jars_test.js`.
+  Milk alert (`20261230060000_little_ones_milk_alert.sql`, `lo_milk_tick`, pg_cron job `little-ones-milk`): `little.milk_due` once per container and use-by time,
+  `lo.jarLead` hours before (12 if unset, 0 = off), moved to 9 pm if it falls between 10 pm and 7 am (`lo.jarTz`). It works out contents like `jarInfo`: change both together.
   Repeating medicines (Medicine → Set up a repeating medicine; `openPlan`, `openTake`, `medInfo`; `20261223200000_little_ones_medicine.sql`): shared
   `lo.meds[id]` {n, dose, every h, need, remind, for, fn, start, next}. A dose is a `med` entry with `d.m` = id. `for`: absent = the baby, 'mom'
   ("Mother"), 'other' + `fn`; shown on every medicine in the log. Due = last dose + every, never before `next` (Skip this dose). Overdue required ones are in a

@@ -92,6 +92,12 @@
       text: function (n, d) {
         var t = d.due ? new Date(d.due).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : '', what = (d.who ? d.who + '’s ' : '') + n + (d.dose ? ' ' + d.dose : '');
         return d.need ? (d.n > 1 ? 'Reminder: time for ' : 'Time for ') + what + (t ? ' (due ' + t + ').' : '.') : what + ' can be taken again if needed.';
+      } },
+    'little.milk_due': { app: 'little', role: 'guest', label: 'Milk about to go bad', go: '#view', icon: function () { return '🫙'; },
+      text: function (n, d) {
+        var t = d.by ? new Date(d.by) : null;
+        return 'Use the milk in ' + (/^\d+$/.test(n) ? 'Container ' + n : n) + (t ? ' by ' + t.toLocaleDateString([], { weekday: 'short' }) + ' ' + t.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : ' soon') +
+          (d.left ? ' (' + d.left + ' ' + (d.unit || 'oz') + ' left).' : '.');
       } }
   };
 
