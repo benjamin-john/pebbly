@@ -255,7 +255,8 @@ legend{font-weight:600;font-size:15px;margin-bottom:6px;padding:0}
 .gapkey{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px;color:var(--muted);margin:0 4px 10px}
 .gapkey i{display:inline-block;width:11px;height:11px;border-radius:3px;background:var(--gc);margin-right:5px;vertical-align:-1px}
 .gapsum{padding:0 14px 12px;font-size:14px;color:var(--muted)}
-.gapsum b{color:var(--ink)}
+.sec>.gapsum{padding:0 4px 10px}
+.gapsum b{color:var(--ink);white-space:nowrap}
 .tl .empty{padding:14px;color:var(--muted)}
 .sec{margin:0 0 18px}
 .sec>h2{font-size:13px;font-family:var(--body);font-weight:700;text-transform:uppercase;letter-spacing:.07em;color:var(--muted);margin:0 0 8px 4px}
@@ -1345,7 +1346,8 @@ function viewToday() {
   var t = totals(dayStart(now)), y = totals(dayStart(now) - DAY);
   h += progressCard(t, y);
   var list = entries(null, dayStart(now)).filter(function (x) { return LABOR.indexOf(x.k) < 0; }).reverse();
-  h += '<section class="sec"><h2>Today’s log</h2>' + (list.length ? '<ul class="tl">' + list.map(function (x) { return row(x); }).join('') + '</ul>' :
+  var gaps = feedGaps(), sum = gaps.day(dayStart(now));
+  h += '<section class="sec gaps"><h2>Today’s log</h2>' + (sum ? gaps.key + sum : '') + (list.length ? '<ul class="tl">' + list.map(function (x) { return row(x, gaps.row(x)); }).join('') + '</ul>' :
     '<p class="hint" style="margin-left:4px">Nothing logged today yet. Tap a button above.</p>') + '</section>' +
     '<p class="note">Tap anything in the log to change the time or delete it. Earlier days are under History.</p>';
   return h;

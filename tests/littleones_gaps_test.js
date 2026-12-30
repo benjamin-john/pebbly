@@ -1,4 +1,4 @@
-// Little Ones: time between feeds in History (bars, hours, daily summary).
+// Little Ones: time between feeds in History and Today’s log (bars, hours, daily summary).
 // Setup: sh tests/setup_db.sh littleones; serve the repo root: python3 -m http.server 8793
 // Run:   NODE_PATH=$(npm root -g) node tests/littleones_gaps_test.js [db] [port] [screenshot dir]
 const { chromium, devices } = require('playwright');
@@ -47,7 +47,16 @@ let pass = 0, fail = 0; const check = (ok, m) => ok ? pass++ : (fail++, console.
   if (/radio/.test(tag)) await a.click('dialog [name=every][value="2"] + span'); else if (/SELECT/.test(tag)) await a.selectOption('dialog [name=every]', '2'); else await a.fill('dialog [name=every]', '2');
   await a.click('dialog [type=submit]'); await a.click('[data-act=tab][data-v=history]');
   check(/up to 2h 30m/.test(await a.textContent('.gapkey')) && await a.$eval('[data-id=feed1]', x => x.parentNode.classList.contains('gap-o')), 'follows the How often setting');
-  check(!(await a.$('#app .tl .gappill:not(details *)')), 'only in Every entry');
+  /* Today's log: the first feed today counts from yesterday's last one */
+  await a.click('[data-act=tab][data-v=today]'); check(!(await a.$('.gapkey')) && !(await a.$('.gapsum')), 'Today: nothing before a feed');
+  const want = await a.evaluate(() => {
+    const d = new Date(); d.setHours(0, 0, 1, 0); const t = d.getTime();
+    __lo.put({ id: 'todaywet', k: 'diaper', at: t, d: { wet: true } }); __lo.put({ id: 'todayfeed', k: 'bottle', at: t + 1000, d: { amt: 2, unit: 'oz', milk: 'formula' } });
+    const m = Math.floor((t + 1000 - __lo.entries().feed4.at) / 6e4); return Math.floor(m / 60) + 'h ' + String(m % 60).padStart(2, '0') + 'm';
+  });
+  check(await a.textContent('[data-id=todayfeed] .gappill') === want && await a.$eval('[data-id=todaywet]', x => x.parentNode.className) === 'gap-r', 'Today: hours and bars');
+  check((await a.textContent('.gapsum')).includes('longest ' + want) && !!(await a.$('.gapkey')), 'Today: key and summary');
+  if (SS) for (const s of ['light', 'dark']) { await a.emulateMedia({ colorScheme: s }); await a.locator('.gapkey').evaluate(e => scrollTo(0, e.getBoundingClientRect().top + scrollY - 300)); await a.screenshot({ path: SS + '/today-' + s + '.png' }); }
   check(!errs.length, 'page errors: ' + errs);
   console.log(pass + ' passed, ' + fail + ' failed'); await b.close(); process.exit(fail ? 1 : 0);
 })().catch(e => { console.log(e); process.exit(1); });
