@@ -208,6 +208,7 @@ legend{font-weight:600;font-size:15px;margin-bottom:6px;padding:0}
 .mfold b{flex:none}
 .mfold span{flex:1;min-width:0;text-align:right;font-size:14px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .mfold i{flex:none;font-style:normal;color:var(--muted)}
+.nbt2{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:6px}
 .medsfold .btn.wide{margin:6px 0 14px}
 .jars .chip{min-height:48px;padding:4px 14px;text-align:left;line-height:1.25}
 .jars .chip b,.jars .chip small{display:block}
@@ -1492,6 +1493,27 @@ function extrasLine(t) {
 }
 
 /* ---------- history */
+// Which kinds "Every entry" shows. The unticked ones are remembered on this phone (histHide), so a new kind shows by itself.
+var KINDS = [['feed', 'Breastfeeding'], ['bottle', 'Bottles'], ['pump', 'Pumping'], ['diaper', 'Diapers'], ['sleep', 'Sleep'], ['med', 'Medicine'], ['temp', 'Temperature'],
+  ['growth', 'Growth'], ['solids', 'Solids'], ['tummy', 'Tummy time'], ['bath', 'Baths'], ['potty', 'Potty'], ['first', 'Firsts'], ['note', 'Notes']];
+var filterOpen = false;
+function histHide() { var l = ui().histHide; return Array.isArray(l) ? l : []; }
+function filterCard() {
+  var off = histHide(), on = KINDS.filter(function (k) { return off.indexOf(k[0]) < 0; });
+  return '<section class="card medsfold" id="hfilter"><button type="button" class="mfold" data-act="hist-fold" aria-expanded="' + filterOpen + '"><b>Filter</b><span>' +
+    esc(on.length === KINDS.length ? 'Showing everything' : !on.length ? 'Nothing checked' : on.length <= 2 ? on.map(function (k) { return k[1]; }).join(', ') + ' only' : on.length + ' of ' + KINDS.length + ' types') +
+    '</span><i aria-hidden="true">' + (filterOpen ? '▴' : '▾') + '</i></button>' +
+    (filterOpen ? '<div class="nbt2"><button type="button" class="btn small" data-act="hist-all">Check all</button><button type="button" class="btn small" data-act="hist-none">Uncheck all</button></div>' +
+      '<div class="chks" style="padding-bottom:10px">' + KINDS.map(function (k) {
+        return '<label class="chk"><input type="checkbox" data-hkind="' + k[0] + '"' + (off.indexOf(k[0]) < 0 ? ' checked' : '') + '><span>' + ICON[k[0]] + ' ' + k[1] + '</span></label>';
+      }).join('') + '</div>' : '') + '</section>';
+}
+function setHist(off) { setUi('histHide', off.length ? off : undefined); render({}); }
+document.addEventListener('change', function (ev) {
+  var k = ev.target.getAttribute && ev.target.getAttribute('data-hkind'); if (!k) return;
+  setHist(histHide().filter(function (x) { return x !== k; }).concat(ev.target.checked ? [] : [k]));
+  var el = $('[data-hkind="' + k + '"]'); if (el) el.focus({ preventScroll: true });
+});
 function viewHistory() {
   var now = Date.now(), n = ui().days === 30 ? 30 : 7, rows = [], maxSleep = 1;
   for (var i = 0; i < n; i++) { var ds = dayStart(now) - i * DAY; if (born() && ds + DAY < dayStart(born())) break; var t = totals(ds); t.day = ds; rows.push(t); if (t.sleep > maxSleep) maxSleep = t.sleep; }
@@ -1512,12 +1534,19 @@ function viewHistory() {
     return '<li><button type="button" data-act="entry" data-id="' + esc(x.id) + '"><span class="t">' + esc(new Date(x.at).toLocaleDateString([], { month: 'short', day: 'numeric' })) + '</span>' +
       '<span class="i" aria-hidden="true">⭐</span><span class="x">' + esc(describe(x)) + '</span></button></li>';
   }).join('') + '</ul></section>';
-  h += '<section class="sec"><h2>Every entry</h2>';
-  rows.forEach(function (t, i) {
-    var l = entries(null, t.day, t.day + DAY).filter(function (x) { return LABOR.indexOf(x.k) < 0; }).reverse();
-    h += '<details class="day"' + (i === 0 ? ' open' : '') + '><summary><span>' + esc(dayLabel(t.day)) + '</span><span class="hint">' + plural(l.length, 'entry', 'entries') + '</span></summary>' +
+  // days opened or closed by hand stay that way when the screen redraws
+  var was = {}, off = histHide(), shown = 0;
+  $$('details.day[data-day]').forEach(function (el) { was[el.getAttribute('data-day')] = el.open; });
+  h += '<section class="sec"><h2>Every entry</h2>' + filterCard();
+  rows.forEach(function (t) {
+    var l = entries(null, t.day, t.day + DAY).filter(function (x) { return LABOR.indexOf(x.k) < 0 && off.indexOf(x.k) < 0; }).reverse();
+    if (off.length && !l.length) return;                     // filtered: only the days that have some
+    var open = own(was, String(t.day)); if (open === undefined) open = !shown;
+    shown++;
+    h += '<details class="day" data-day="' + t.day + '"' + (open ? ' open' : '') + '><summary><span>' + esc(dayLabel(t.day)) + '</span><span class="hint">' + plural(l.length, 'entry', 'entries') + '</span></summary>' +
       (l.length ? '<ul class="tl">' + l.map(function (x) { return row(x); }).join('') + '</ul>' : '<p class="hint" style="padding:0 14px 12px">Nothing logged.</p>') + '</details>';
   });
+  if (!shown) h += '<p class="hint" style="margin-left:4px">' + (off.length >= KINDS.length ? 'Check at least one type in the filter.' : 'None of these in the last ' + n + ' days.') + '</p>';
   h += '</section>';
   return h;
 }
@@ -3092,6 +3121,9 @@ $app.addEventListener('click', function (ev) {
     case 'ai': openAI(); break;
     case 'doctor': openDoctor(); break;
     case 'export': openExport(); break;
+    case 'hist-fold': filterOpen = !filterOpen; render({}); break;
+    case 'hist-all': setHist([]); break;
+    case 'hist-none': setHist(KINDS.map(function (k) { return k[0]; })); break;
     case 'days': setUi('days', ui().days === 30 ? 7 : 30); render({}); break;
     case 'cdays': setUi('cdays', Number(b.getAttribute('data-v'))); render({}); break;
     case 'gind': setUi('gind', b.getAttribute('data-v')); render({}); break;
