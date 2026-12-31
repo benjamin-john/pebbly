@@ -251,7 +251,8 @@ legend{font-weight:600;font-size:15px;margin-bottom:6px;padding:0}
 .tl li[class^=gap-]::before{content:"";position:absolute;left:0;top:0;bottom:-1px;width:7px;background:var(--gc);pointer-events:none}
 .tl li.gapstart::before{top:3px;border-radius:4px 4px 0 0}
 .gaps .tl button{padding-left:18px}
-.gappill{flex:none;background:var(--gt);color:var(--gi);font-weight:700;font-size:13px;border-radius:99px;padding:4px 9px;white-space:nowrap}
+.gappill{display:table;margin-top:3px;background:var(--gt);color:var(--gi);font-weight:700;font-size:12px;line-height:1.35;border-radius:99px;padding:2px 7px;white-space:nowrap}
+.gaps .tl .t{width:68px}
 .gapkey{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px;color:var(--muted);margin:0 4px 10px}
 .gapkey i{display:inline-block;width:11px;height:11px;border-radius:3px;background:var(--gc);margin-right:5px;vertical-align:-1px}
 .gapsum{padding:0 14px 12px;font-size:14px;color:var(--muted)}
@@ -740,15 +741,14 @@ function describe(x) {
   return x.k;
 }
 function timeRange(x) { return typeof x.end === 'number' && x.end - x.at >= MIN && TIMED.indexOf(x.k) >= 0 ? fmtTime(x.at) + '–' + fmtTime(x.end) : fmtTime(x.at); }
-// opts.gap {ms, lvl}: a feed's time since the one before (its pill takes the name's place); opts.lvl: the bar's color.
+// opts.gap {ms, lvl}: a feed's time since the one before (shown under the time); opts.lvl: the bar's color.
 function row(x, opts) {
   var g = opts && opts.gap, lvl = opts && opts.lvl, name = x.by && S.p.b && (!opts || !opts.noWho) ? esc(who(x.by)) : '', sub = [];
   if (typeof x.end === 'number' && x.end - x.at >= MIN && TIMED.indexOf(x.k) >= 0) sub.push('until ' + esc(fmtTime(x.end)));
-  if (g && name) sub.push(name);
-  return '<li' + (lvl ? ' class="gap-' + lvl + (g ? ' gapstart' : '') + '"' : '') + '><button type="button" data-act="entry" data-id="' + esc(x.id) + '"><span class="t">' + esc(fmtTime(x.at)) + '</span>' +
+  return '<li' + (lvl ? ' class="gap-' + lvl + (g ? ' gapstart' : '') + '"' : '') + '><button type="button" data-act="entry" data-id="' + esc(x.id) + '"><span class="t">' + esc(fmtTime(x.at)) + (g ? '<span class="gappill" title="Since the feed before">' + short(g.ms) + '</span>' : '') + '</span>' +
     '<span class="i" aria-hidden="true">' + (ICON[x.k] || '•') + '</span><span class="x">' + esc(describe(x)) +
     (sub.length ? '<br><small class="hint">' + sub.join(' · ') + '</small>' : '') + '</span>' +
-    (g ? '<span class="gappill" title="Since the feed before">' + short(g.ms) + '</span>' : name ? '<span class="w">' + name + '</span>' : '') + '</button></li>';
+    (name ? '<span class="w">' + name + '</span>' : '') + '</button></li>';
 }
 
 /* ------------------------------------------------------------------ numbers */

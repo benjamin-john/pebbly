@@ -29,7 +29,8 @@ let pass = 0, fail = 0; const check = (ok, m) => ok ? pass++ : (fail++, console.
   is('feed1', 'g', '2h 50m'); is('feed2', 'r', '5h 05m'); is('feed3', 'o', '4h 05m'); is('feed4', 'g', '3h 30m');
   is('dirty1', 'r', ''); is('sleep1', 'o', ''); is('wet1', 'g', ''); is('after1', '', ''); is('lateday', 'g', '');
   is('longago', '', ''); is('daybefore', '', '');
-  check(/until 11:22 am · Amy/.test(r.feed3[2]), 'name moves to the small line: ' + r.feed3[2]);
+  const pos = await (await a.waitForFunction(() => { const x = document.querySelector('[data-id=feed3]'); if (!x || !x.getBoundingClientRect().height) return null; const q = s => { const r = x.querySelector(s).getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom].map(Math.round); }; return { t: q('.t'), g: q('.gappill'), i: q('.i'), w: q('.w'), name: x.querySelector('.w').textContent, open: x.closest('details').open }; })).jsonValue();   // a day just opened or redrawn is laid out a moment later
+  check(pos.name === 'Amy' && pos.g[2] <= pos.i[0] && pos.g[3] <= pos.t[3] + 1 && pos.g[1] > pos.t[1] + 10 && pos.w[0] > pos.i[2], 'hours under the time, name on the right: ' + JSON.stringify(pos));
   const sums = await a.$$eval('.gapsum', l => l.map(x => x.textContent));
   check(sums.length === 1 && /average 3h 52m · longest 5h 05m/.test(sums[0]), 'summary: ' + sums);
   check(/up to 3h 30m.*up to 4h 30m.*longer/.test(await a.textContent('.gapkey')), 'key');

@@ -225,7 +225,7 @@ the link (choice kept in `pebbly_play_view`) and who has joined so far, updated 
   done tone. At the end it's logged by itself and asks how much (optional). Test: `tests/littleones_pump_test.js`.
   History filter (`KINDS`, `filterCard`): checkboxes for what "Every entry" shows; unticked kinds kept per phone (`histHide` in `pebbly_little_ui`). A new
   log kind needs a `KINDS` row. Test: `tests/littleones_filter_test.js`.
-  Time between feeds (Today’s log and History → Every entry, `feedGaps`; Ben approved the mockup): a colored bar down the left and the hours on each feed. Start to
+  Time between feeds (Today’s log and History → Every entry, `feedGaps`; Ben approved the mockup): a colored bar down the left and the hours under each feed’s time. Start to
   start, breast and bottle alike; green up to `every()` + 30 min, orange up to + 90 min, else red; 24 h+ counts as not logged. Average and longest per day. Test: `tests/littleones_gaps_test.js`.
   Milk containers (`jarInfo`, `jarBoxes`, `openJars`; no SQL): shared `lo.jars[id]` {n label, f fill id}, `lo.jarDays` (4 if unset). Contents are
   always worked out from the log: a pump has `d.jar` + `d.fill`, a bottle `d.jars` [{j, f, a}] (`d.pour` if more was poured than drunk). Washing just
